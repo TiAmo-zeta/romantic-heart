@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>For You</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: linear-gradient(135deg, #1a1a2e 0%, #1e1b3a 40%, #2a1b3d 100%);
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #stage { position: fixed; inset: 0; }
+
+  #tap-hint {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9998;
+    pointer-events: none;
+  }
+
+  #tap-hint.show { display: flex; }
+
+  #tap-hint span {
+    color: rgba(255, 182, 193, 0.6);
+    font-size: 16px;
+    letter-spacing: 2px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  .note {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    opacity: 0;
+    animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .note::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    border-radius: 3px 3px 0 0;
+    background: rgba(0,0,0,0.12);
+  }
+
+  .note-text {
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 1px rgba(255,255,255,0.15);
+    white-space: nowrap;
+  }
+
+  @keyframes popIn {
+    0%   { opacity: 0; transform: scale(0.3) translateY(10px) rotate(var(--rot, 0deg)); }
+    60%  { opacity: 1; transform: scale(1.05) translateY(-2px) rotate(var(--rot, 0deg)); }
+    100% { opacity: 1; transform: scale(1) translateY(0) rotate(var(--rot, 0deg)); }
+  }
+
+  .scatter-out {
+    animation: scatterOut 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards !important;
+  }
+
+  @keyframes scatterOut {
+    0%   { opacity: 1; transform: scale(1) translate(0, 0) rotate(var(--rot, 0deg)); }
+    100% { opacity: 0; transform: scale(0.5) translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)); }
+  }
+
+  #end-msg {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(26, 26, 46, 0.95);
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+
+  #end-msg.show {
+    display: flex;
+    opacity: 1;
+  }
+
+  #end-msg span {
+    color: #FFB6C1;
+    font-size: clamp(18px, 5vw, 36px);
+    font-weight: 300;
+    letter-spacing: 4px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="tap-hint"><span>轻触屏幕开始</span></div>
+<div id="end-msg"><span>I Love You Forever</span></div>
+
+<script>
+const MESSAGES = [
+  "我想你了", "好好吃饭", "别熬夜", "多喝水哦~",
+  "保持好心情", "顺顺利利", "好好爱自己", "早点睡觉",
+  "找我聊天", "注意防晒哦", "开心每一天", "想你啦",
+  "要快乐哦", "照顾好自己", "永远爱你", "你笑起来真好看",
+  "今天也很可爱", "夏天有你才完整", "想带你去看海",
+  "你是最美的风景", "给你买冰淇淋", "陪你看日落",
+  "你眼睛里有星星", "做你的夏日限定", "一起吹晚风吧",
+  "你比花还好看", "心里都是你", "夏夜想和你散步",
+  "你值得全世界的好", "喜欢你的每一面",
+];
+
+const COLORS = [
+  // 夏日粉橘系（主色调，占比最大）
+  { bg: "#FF69B4", fg: "#fff" },
+  { bg: "#FF85A2", fg: "#fff" },
+  { bg: "#FF6B8A", fg: "#fff" },
+  { bg: "#FF1493", fg: "#fff" },
+  { bg: "#DB7093", fg: "#fff" },
+  { bg: "#FFB6C1", fg: "#444" },
+  { bg: "#FFC0CB", fg: "#555" },
+  { bg: "#FEC8D8", fg: "#555" },
+  { bg: "#F8A4B8", fg: "#fff" },
+  // 夏日橘色/蜜桃
+  { bg: "#FFAB91", fg: "#444" },
+  { bg: "#FFD1A9", fg: "#555" },
+  { bg: "#FFDFD3", fg: "#555" },
+  { bg: "#FFC3A0", fg: "#555" },
+  // 薰衣草/紫色
+  { bg: "#E0BBE4", fg: "#444" },
+  { bg: "#D291BC", fg: "#fff" },
+  { bg: "#C7CEEA", fg: "#444" },
+  { bg: "#957DAD", fg: "#fff" },
+  // 天空蓝（夏天清爽感）
+  { bg: "#BAE1FF", fg: "#444" },
+  { bg: "#A8D8EA", fg: "#444" },
+  // 点缀薄荷（少量）
+  { bg: "#B5EAD7", fg: "#444" },
+];
+
+const stage = document.getElementById("stage");
+const W = window.innerWidth;
+const H = window.innerHeight;
+const isMobile = W < 768;
+
+const NOTE_W = isMobile ? 90 : 140;
+const NOTE_H = isMobile ? 36 : 48;
+const FONT_SIZE = isMobile ? 11 : 14;
+
+function rand(a, b) { return Math.random() * (b - a) + a; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function createNote(x, y, w, h, fontSize, heavy) {
+  const c = pick(COLORS);
+  const msg = pick(MESSAGES);
+  const rot = rand(-2.5, 2.5);
+
+  const el = document.createElement("div");
+  el.className = "note";
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  el.style.width = w + "px";
+  el.style.height = h + "px";
+  el.style.background = c.bg;
+  el.style.setProperty("--rot", rot + "deg");
+
+  if (heavy) {
+    el.style.boxShadow =
+      `2px 3px 6px rgba(0,0,0,0.35),
+       4px 6px 12px rgba(0,0,0,0.2),
+       0 1px 3px rgba(0,0,0,0.15),
+       inset 0 1px 0 rgba(255,255,255,0.25)`;
+  } else {
+    el.style.boxShadow =
+      `1px 2px 4px rgba(0,0,0,0.3),
+       2px 4px 8px rgba(0,0,0,0.15),
+       inset 0 1px 0 rgba(255,255,255,0.2)`;
+  }
+
+  const span = document.createElement("span");
+  span.className = "note-text";
+  span.textContent = msg;
+  span.style.color = c.fg;
+  span.style.fontSize = fontSize + "px";
+  el.appendChild(span);
+
+  stage.appendChild(el);
+  return el;
+}
+
+// ── 爱心参数方程 ──
+function heartPoints(cx, cy, scale, count) {
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    const t = (2 * Math.PI * i) / count;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+    pts.push({ x: cx + x * scale, y: cy + y * scale });
+  }
+  return pts;
+}
+
+// ── 阶段1: 爱心 ──
+function phase1() {
+  return new Promise(resolve => {
+    const cx = W / 2;
+    const cy = H / 2 - (isMobile ? 10 : 20);
+    const scale = Math.min(W, H) / (isMobile ? 80 : 58);
+    const count = isMobile ? 55 : 80;
+    const pts = heartPoints(cx, cy, scale, count);
+    const order = shuffle([...Array(pts.length).keys()]);
+
+    let idx = 0;
+    function spawn() {
+      if (idx >= order.length) {
+        setTimeout(resolve, 2500);
+        return;
+      }
+
+      const p = pts[order[idx]];
+      const jx = rand(-6, 6);
+      const jy = rand(-4, 4);
+      createNote(
+        p.x - NOTE_W / 2 + jx,
+        p.y - NOTE_H / 2 + jy,
+        NOTE_W, NOTE_H, FONT_SIZE, false
+      );
+
+      idx++;
+      const progress = idx / order.length;
+      let delay;
+      if (progress < 0.15) delay = 65;
+      else if (progress < 0.85) delay = 40;
+      else delay = 22;
+
+      setTimeout(spawn, delay);
+    }
+    spawn();
+  });
+}
+
+// ── 过渡：爱心飘散 + 阶段2同时开始 ──
+function transition() {
+  return new Promise(resolve => {
+    const notes = stage.querySelectorAll(".note");
+    const cx = W / 2, cy = H / 2;
+    notes.forEach(n => {
+      const rect = n.getBoundingClientRect();
+      const nx = rect.left + rect.width / 2;
+      const ny = rect.top + rect.height / 2;
+      const angle = Math.atan2(ny - cy, nx - cx);
+      const dist = rand(200, 500);
+      n.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+      n.style.setProperty("--dy", Math.sin(angle) * dist + "px");
+      n.classList.add("scatter-out");
+    });
+
+    // 飘散动画进行到一半时就开始阶段2，形成交叠过渡
+    setTimeout(() => {
+      stage.innerHTML = "";
+      resolve();
+    }, 900);
+  });
+}
+
+// ── 阶段2: 铺满屏幕（重叠 + 厚重） ──
+function phase2() {
+  return new Promise(resolve => {
+    const nw = isMobile ? 100 : 150;
+    const nh = isMobile ? 40 : 54;
+    const fs = isMobile ? 12 : 15;
+
+    // 间距比便利贴小，产生重叠
+    const gapX = nw * 0.55;
+    const gapY = nh * 0.55;
+
+    const cols = Math.ceil(W / gapX) + 2;
+    const rows = Math.ceil(H / gapY) + 2;
+
+    const positions = [];
+    for (let r = -1; r < rows; r++) {
+      for (let c = -1; c < cols; c++) {
+        const x = c * gapX + rand(-15, 15);
+        const y = r * gapY + rand(-10, 10);
+        positions.push({ x, y });
+      }
+    }
+    shuffle(positions);
+
+    let idx = 0;
+    const total = positions.length;
+
+    function spawn() {
+      if (idx >= total) {
+        resolve();
+        return;
+      }
+
+      const progress = idx / total;
+      let batch, delay;
+      if (progress < 0.08)      { batch = 1; delay = 70; }
+      else if (progress < 0.25) { batch = 2; delay = 45; }
+      else if (progress < 0.5)  { batch = 3; delay = 28; }
+      else if (progress < 0.75) { batch = 5; delay = 16; }
+      else                      { batch = 8; delay = 8; }
+
+      for (let b = 0; b < batch && idx < total; b++, idx++) {
+        const p = positions[idx];
+        createNote(p.x, p.y, nw, nh, fs, true);
+      }
+
+      setTimeout(spawn, delay);
+    }
+    spawn();
+  });
+}
+
+// ── 自动关闭 ──
+function autoClose() {
+  setTimeout(() => {
+    const endMsg = document.getElementById("end-msg");
+    endMsg.classList.add("show");
+
+    setTimeout(() => {
+      try { window.close(); } catch(e) {}
+      // 如果浏览器阻止关闭，保持显示结束信息
+    }, 3000);
+  }, 30000);
+}
+
+// ── 主流程 ──
+let started = false;
+async function main() {
+  if (started) return;
+  started = true;
+  const hint = document.getElementById("tap-hint");
+  if (hint) hint.classList.remove("show");
+  await phase1();
+  await transition();
+  await phase2();
+  autoClose();
+}
+
+// 点击/触摸屏幕开始（移动端需要用户交互）
+document.body.addEventListener("click", main, { once: true });
+document.body.addEventListener("touchstart", main, { once: true });
+
+// PC端自动开始，移动端显示提示
+if (isMobile) {
+  document.getElementById("tap-hint").classList.add("show");
+} else {
+  setTimeout(main, 800);
+}
+</script>
+</body>
+</html>
