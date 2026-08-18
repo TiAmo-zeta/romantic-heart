@@ -39,6 +39,9 @@ body{
 }
 #stage{ position:fixed; inset:0; }
 
+/* 不可见场景的动画全部暂停（移动端性能关键：后台场景不再空转） */
+.scene:not(.on) *{ animation-play-state: paused !important; }
+
 /* ============ 场景基础 ============ */
 .scene{
   position:absolute; inset:0; z-index:1;
@@ -138,7 +141,7 @@ body{
 .start-deco g:nth-child(3){ animation-delay:.55s; }
 @keyframes decoBeat{ 0%,100%{opacity:.6} 30%{opacity:1} 50%{opacity:.75} 65%{opacity:1} }
 .start-hearts{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
-.sh{ position:absolute; bottom:-40px; opacity:0; }
+.sh{ position:absolute; bottom:-40px; opacity:0; will-change:transform; }
 @keyframes shup{ 0%{transform:translateY(0) rotate(-8deg); opacity:0} 12%{opacity:.85} 85%{opacity:.5} 100%{transform:translateY(-105vh) rotate(10deg); opacity:0} }
 .start-hint{
   margin-top:clamp(40px,10vh,84px);
@@ -269,10 +272,10 @@ body{
 /* 飘雪 */
 .snow{ position:absolute; top:-14px; width:7px; height:7px; border-radius:50%;
   background:rgba(255,255,255,.92); box-shadow:0 0 6px rgba(255,255,255,.8);
-  animation:snowfall 6s linear infinite; pointer-events:none; }
+  animation:snowfall 6s linear infinite; pointer-events:none; will-change:transform; }
 @keyframes snowfall{ 0%{ transform:translateY(-2vh) } 100%{ transform:translateY(106vh) } }
 .strip-holder{ position:absolute; inset:0; width:400vw; display:flex;
-  animation:travel 11s linear forwards; }
+  animation:travel 11s linear forwards; will-change:transform; }
 @keyframes travel{ from{transform:translateX(0)} to{transform:translateX(-300vw)} }
 .seg{ width:100vw; height:100vh; position:relative; flex:none; }
 .seg svg{ position:absolute; inset:0; width:100%; height:100%; }
@@ -287,24 +290,28 @@ body{
   content:""; position:absolute; inset:-55%;
   background:repeating-conic-gradient(from 0deg, rgba(255,209,102,.30) 0deg 9deg, transparent 9deg 24deg);
   border-radius:50%;
-  animation:spin 24s linear infinite;
+  /* 静态光芒（移动端 conic-gradient 旋转每帧重绘极耗性能，不旋转） */
 }
-@keyframes spin{ to{ transform:rotate(360deg) } }
 @keyframes sunrise{ from{transform:translateY(12vh)} to{transform:translateY(2vh)} }
-.cloud{ position:absolute; border-radius:60px; pointer-events:none;
+.cloud{ position:absolute; left:0; border-radius:60px; pointer-events:none;
   background:rgba(255,255,255,.88);
-  box-shadow:0 3px 8px rgba(126,170,200,.25); }
+  box-shadow:0 3px 8px rgba(126,170,200,.25);
+  will-change:transform; }
 .cloud::before,.cloud::after{ content:""; position:absolute; border-radius:50%; background:inherit; }
 .cloud::before{ width:60%; height:130%; left:14%; top:-55%; }
 .cloud::after{ width:44%; height:100%; right:12%; top:-42%; }
 .c1{ width:150px; height:46px; top:12%; animation:clouddrift 26s linear infinite; }
 .c2{ width:110px; height:34px; top:26%; animation:clouddrift 34s linear infinite reverse; }
 .c3{ width:86px; height:28px; top:20%; animation:clouddrift 22s linear infinite; }
-@keyframes clouddrift{ from{left:-200px} to{left:110vw} }
-.bird{ position:absolute; width:34px; height:16px; pointer-events:none;
-  animation:birdfly 7s ease-in-out infinite; transform-origin:center; }
+@keyframes clouddrift{ from{transform:translateX(-220px)} to{transform:translateX(112vw)} }
+.bird{ position:absolute; left:0; width:34px; height:16px; pointer-events:none;
+  animation:birdfly 7s ease-in-out infinite; will-change:transform; }
 .bird svg{ width:100%; height:100%; display:block; }
-@keyframes birdfly{ 0%{left:-40px; transform:translateY(0)} 45%{transform:translateY(-26px)} 100%{left:104vw; transform:translateY(0)} }
+@keyframes birdfly{
+  0%{ transform:translateX(-60px) translateY(0) }
+  45%{ transform:translateX(52vw) translateY(-26px) }
+  100%{ transform:translateX(104vw) translateY(0) }
+}
 .b2{ top:20%; animation-duration:9s; animation-delay:2s; }
 /* 大海上的小船：左右摇摆 */
 .boat{ animation:boatrock 3.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center bottom; }
@@ -391,7 +398,7 @@ body{
   box-shadow:0 5px 0 rgba(90,70,50,.18); }
 /* 走路扬尘 */
 .puff{ position:absolute; width:9px; height:7px; border-radius:50%;
-  background:rgba(138,114,88,.35); opacity:0; pointer-events:none; }
+  background:rgba(138,114,88,.35); opacity:0; pointer-events:none; will-change:transform; }
 .puff1{ left:43%; bottom:14%; animation:puff 1.3s ease-out infinite; }
 .puff2{ left:57%; bottom:14%; animation:puff 1.3s ease-out .65s infinite; }
 @keyframes puff{ 0%{opacity:.75; transform:translate(0,0) scale(.55)} 100%{opacity:0; transform:translate(-12px,7px) scale(1.05)} }
@@ -415,7 +422,7 @@ body{
   filter:drop-shadow(0 0 14px rgba(255,126,103,.6)); }
 /* 两颗心意之心：从两侧飘向月亮 */
 .wish-heart{ position:absolute; width:26px; height:24px; z-index:3; opacity:0; pointer-events:none;
-  animation:wishfly 5s ease-in-out 1.8s infinite; }
+  animation:wishfly 5s ease-in-out 1.8s infinite; will-change:transform; }
 .wish-l{ left:6%; top:38%; --tx:30vw; }
 .wish-r{ right:6%; top:38%; --tx:-30vw; animation-delay:2.3s; }
 @keyframes wishfly{
@@ -1190,7 +1197,7 @@ function runFinale(){
   const ww=W(), hh=H();
   const s=Math.min(ww,hh)/58;
   const cx=ww/2, cy=hh*0.40;
-  const N=80;
+  const N=60; // 60 颗（移动端性能平衡）
   const els=[];
   for(let i=0;i<N;i++){
     const t=(2*Math.PI*i)/N;
@@ -1225,7 +1232,7 @@ function runFinale(){
     els.forEach(o=>o.el.classList.add('breath'));
   },2600+Math.max.apply(null,els.map(o=>o.delay)));
   // 金色星尘缓缓上浮
-  for(let i=0;i<18;i++){
+  for(let i=0;i<10;i++){
     const d=document.createElement('div');
     d.className='dust';
     d.style.left=(Math.random()*100)+'%';
@@ -1239,7 +1246,7 @@ function runFinale(){
 /* ================= 开始页漂浮爱心 ================= */
 (function(){
   const box=document.getElementById('start-hearts');
-  for(let i=0;i<8;i++){
+  for(let i=0;i<6;i++){
     const h=document.createElement('span');
     h.className='sh';
     h.style.left=(6+Math.random()*88)+'%';
