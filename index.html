@@ -1,385 +1,1381 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>For You</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FBF4E8">
+<link rel="icon" href="data:,">
+<title>七夕 · 给远方的情书</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+/* ============ 设计令牌 ============ */
+:root{
+  --paper:  #FBF4E8;
+  --paper-d:#F3E9D7;
+  --ink:    #5A4632;
+  --ink-s:  #8A7258;
+  --coral:  #FF7E67;
+  --sky:    #7EC8E3;
+  --mint:   #A8D8B9;
+  --sun:    #FFD166;
+  --night:  #2E3A5C;
+  --night-2:#4A5B8C;
+  --font-hand:"Kaiti SC","STKaiti","楷体","KaiTi","DFKai-SB","华文楷体",serif;
+}
+*{ margin:0; padding:0; box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 5%, rgba(212,187,146,.16), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 90% 95%, rgba(212,187,146,.14), transparent 55%),
+    radial-gradient(ellipse 60% 50% at 55% 45%, rgba(255,255,255,.45), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(90,70,50,.012) 0 1px, transparent 1px 9px),
+    var(--paper);
+  overflow:hidden;
+  width:100vw; height:100vh; height:100dvh;
+  font-family:var(--font-hand);
+  color:var(--ink);
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+#stage{ position:fixed; inset:0; }
 
-  body {
-    background: linear-gradient(135deg, #1a1a2e 0%, #1e1b3a 40%, #2a1b3d 100%);
-    overflow: hidden;
-    width: 100vw;
-    height: 100vh;
-    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
-    -webkit-tap-highlight-color: transparent;
-  }
+/* ============ 场景基础 ============ */
+.scene{
+  position:absolute; inset:0; z-index:1;
+  opacity:0; pointer-events:none;
+  transition:opacity .7s ease;
+  overflow:hidden;
+}
+.scene.on{ opacity:1; pointer-events:auto; }
+.caption{
+  position:absolute; left:50%; bottom:7.5%;
+  transform:translateX(-50%);
+  font-size:clamp(19px,4.6vw,30px);
+  letter-spacing:.12em;
+  color:var(--ink);
+  text-align:center; white-space:nowrap;
+  opacity:0;
+  clip-path:inset(0 100% 0 0); /* 打字机逐字展开 */
+  transition:opacity .5s ease, clip-path 1.6s steps(14) .35s;
+  text-shadow:0 1px 0 rgba(255,255,255,.6);
+}
+.scene.on .caption{ opacity:1; clip-path:inset(0 0 0 0); }
 
-  #stage { position: fixed; inset: 0; }
+/* 角色 */
+.char-slot{
+  position:absolute;
+  height:42%;
+  aspect-ratio:160/190;
+  pointer-events:none;
+}
+.char-slot svg{ width:100%; height:100%; display:block; }
+.char-slot.m{ height:34%; }
+.char-slot.small{ height:30%; }
+/* 脚下阴影（固定在地面，角色动画时阴影不动） */
+.char-slot::after{
+  content:""; position:absolute; bottom:-4px; left:50%;
+  width:62%; height:9%;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:radial-gradient(ellipse, rgba(90,70,50,.16), transparent 70%);
+  pointer-events:none;
+}
 
-  #tap-hint {
-    position: fixed;
-    inset: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 9998;
-    pointer-events: none;
-  }
+.arm,.leg{ transform-box:fill-box; }
+.armL{ transform-origin:80% 15%; }
+.armR{ transform-origin:20% 15%; }
+.legL{ transform-origin:75% 10%; }
+.legR{ transform-origin:25% 10%; }
 
-  #tap-hint.show { display: flex; }
+/* 相框蒙太奇里未显式定位的角色：居中站底部（walk 动画的 keyframes 内嵌 -50% 避免覆盖） */
+.beat .char-slot.m{ left:50%; bottom:12%; transform:translateX(-50%); }
 
-  #tap-hint span {
-    color: rgba(255, 182, 193, 0.6);
-    font-size: 16px;
-    letter-spacing: 2px;
-    animation: pulse 2s ease-in-out infinite;
-  }
+@keyframes blinkk{ 0%,90%,100%{transform:scaleY(1)} 93%,96%{transform:scaleY(.08)} }
+.blinkable{ transform-box:fill-box; transform-origin:center; animation:blinkk 4.6s infinite; }
 
-  .note {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 3px;
-    opacity: 0;
-    animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-    cursor: default;
-    user-select: none;
-    -webkit-user-select: none;
-  }
+@keyframes bob{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+.bob{ animation:bob 2.6s ease-in-out infinite; }
 
-  .note::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 6px;
-    border-radius: 3px 3px 0 0;
-    background: rgba(0,0,0,0.12);
-  }
+@keyframes breathe{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.025,1.015)} }
+.breathe{ animation:breathe 3.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center bottom; }
 
-  .note-text {
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    text-shadow: 0 1px 1px rgba(255,255,255,0.15);
-    white-space: nowrap;
-  }
+/* 狗子走路：无腿圆球 → 蹦跳 + 左右摇摆 */
+@keyframes dogwalk{ 0%,100%{transform:translate(-50%,0) rotate(-3deg)} 50%{transform:translate(-50%,-4px) rotate(3deg)} }
+.walk{ animation:dogwalk .5s ease-in-out infinite; }
 
-  @keyframes popIn {
-    0%   { opacity: 0; transform: scale(0.3) translateY(10px) rotate(var(--rot, 0deg)); }
-    60%  { opacity: 1; transform: scale(1.05) translateY(-2px) rotate(var(--rot, 0deg)); }
-    100% { opacity: 1; transform: scale(1) translateY(0) rotate(var(--rot, 0deg)); }
-  }
+/* ============ 开始页 ============ */
+#start-screen{
+  position:absolute; inset:0; z-index:100;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 30%, rgba(255,209,102,.22), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 22% 78%, rgba(255,126,103,.14), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 80% 80%, rgba(126,200,227,.16), transparent 60%),
+    var(--paper);
+  transition:opacity .8s ease;
+}
+#start-screen.gone{ opacity:0; pointer-events:none; }
+.start-title{
+  font-size:clamp(30px,7vw,46px);
+  letter-spacing:.16em; text-indent:.16em;
+  color:var(--ink);
+  animation:titleIn 1.2s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes titleIn{ from{opacity:0; transform:translateY(-14px) scale(.9)} to{opacity:1; transform:none} }
+.start-sub{
+  margin-top:14px;
+  font-size:clamp(14px,3.6vw,20px);
+  color:var(--ink-s); letter-spacing:.18em;
+  opacity:0; animation:fadeIn 1s ease .5s forwards;
+}
+@keyframes fadeIn{ to{opacity:1} }
+.start-deco{
+  width:min(46vw,200px); margin-top:6px;
+  opacity:0; animation:fadeIn 1s ease .8s forwards;
+}
+.start-deco g{ animation:decoBeat 2.2s ease-in-out infinite; }
+.start-deco g:nth-child(3){ animation-delay:.55s; }
+@keyframes decoBeat{ 0%,100%{opacity:.6} 30%{opacity:1} 50%{opacity:.75} 65%{opacity:1} }
+.start-hearts{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.sh{ position:absolute; bottom:-40px; opacity:0; }
+@keyframes shup{ 0%{transform:translateY(0) rotate(-8deg); opacity:0} 12%{opacity:.85} 85%{opacity:.5} 100%{transform:translateY(-105vh) rotate(10deg); opacity:0} }
+.start-hint{
+  margin-top:clamp(40px,10vh,84px);
+  font-size:clamp(16px,4vw,22px);
+  color:var(--coral); letter-spacing:.35em; text-indent:.35em;
+  animation:pulse 2.2s ease-in-out infinite;
+  padding:14px 26px;
+  border:2px dashed rgba(255,126,103,.55);
+  border-radius:40px;
+}
+@keyframes pulse{ 0%,100%{opacity:.55} 50%{opacity:1} }
 
-  .scatter-out {
-    animation: scatterOut 1.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards !important;
-  }
+/* ============ 场景1 深夜·想念 ============ */
+#s1 .floor{ position:absolute; left:0; right:0; bottom:0; height:26%;
+  background:linear-gradient(var(--paper-d), #EBDCC0); }
+.window{
+  position:absolute; top:11%; right:10%;
+  width:30%; aspect-ratio:5/6; min-width:120px;
+  background:linear-gradient(180deg, var(--night) 0%, var(--night-2) 78%, #3A4A78 100%);
+  border:3px solid var(--ink); border-radius:10px;
+  box-shadow:0 6px 14px rgba(90,70,50,.25);
+}
+.window::after{ content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; background:rgba(90,70,50,.5); transform:translateX(-50%); }
+.moon{
+  position:absolute; top:12%; left:18%;
+  width:34%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 36% 34%, #FFF6CF, #F7DE8C 68%, #EFCE7B);
+  box-shadow:0 0 22px 6px rgba(255,233,168,.55);
+}
+.moon::before,.moon::after{ content:""; position:absolute; border-radius:50%; background:rgba(215,180,110,.5); }
+.moon::before{ width:26%; height:26%; top:30%; left:22%; }
+.moon::after{ width:16%; height:16%; top:58%; left:52%; }
+.star{ position:absolute; width:7px; height:7px; border-radius:50%; background:#FFF6DC;
+  animation:twinkle 2.4s ease-in-out infinite; }
+@keyframes twinkle{ 0%,100%{opacity:.25; transform:scale(.8)} 50%{opacity:1; transform:scale(1.15)} }
+.bed{
+  position:absolute; left:6%; bottom:13%;
+  width:58%; height:24%;
+}
+.bed .pillow{
+  position:absolute; left:2%; top:2%; width:30%; height:64%;
+  background:linear-gradient(#FFFDF6,#F1E7D2);
+  border:2px solid var(--ink); border-radius:18px;
+  box-shadow:inset 0 -6px 0 rgba(90,70,50,.08);
+  z-index:2;
+}
+.bed .blanket{
+  position:absolute; right:0; top:54%; width:78%; height:44%;
+  background:linear-gradient(160deg, var(--mint), #8FCEA8);
+  border:2px solid var(--ink); border-radius:26px 26px 14px 14px;
+  box-shadow:inset 0 8px 0 rgba(255,255,255,.25);
+  z-index:4; /* 被子在最上层，但从 54% 才开始盖：身体被盖、头脸露在外面 */
+}
+.bed .sleeper{
+  position:absolute; left:8%; top:0; height:100%;
+  overflow:hidden; pointer-events:none; z-index:1;
+}
+.bed .sleeper .char-slot{ position:relative; height:55%; left:14%; top:0; }
+/* 场景5 相框内的床（更大，狗子躺被窝露头） */
+.bed-s5{ left:5%; bottom:5%; width:46%; height:45%; }
 
-  @keyframes scatterOut {
-    0%   { opacity: 1; transform: scale(1) translate(0, 0) rotate(var(--rot, 0deg)); }
-    100% { opacity: 0; transform: scale(0.5) translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg)); }
-  }
+/* 月光光柱：从窗户斜洒向床铺 */
+#s1 .moonbeam{
+  position:absolute; right:24%; top:8%; width:30%; height:46%;
+  background:linear-gradient(180deg, rgba(255,233,168,.30), rgba(255,233,168,.07) 70%, transparent);
+  transform:rotate(-14deg); transform-origin:top right;
+  border-radius:70% 12% 12% 60%;
+  pointer-events:none;
+  animation:beamflicker 5.5s ease-in-out infinite;
+}
+@keyframes beamflicker{ 0%,100%{opacity:.8} 50%{opacity:1} }
 
-  #end-msg {
-    position: fixed;
-    inset: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background: rgba(26, 26, 46, 0.95);
-    z-index: 9999;
-    opacity: 0;
-    transition: opacity 1s ease;
-  }
+/* 小夜灯 */
+.lamp{ position:absolute; width:64px; height:110px; pointer-events:none; }
+.lamp .stand{ position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:22px; height:64px;
+  background:linear-gradient(90deg,#C9A876,#E2C392); border:2px solid var(--ink); border-radius:6px 6px 3px 3px; }
+.lamp .shade{ position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:56px; height:30px; border-radius:26px 26px 8px 8px;
+  background:linear-gradient(#FFE3A3,#F5C56B); border:2px solid var(--ink); }
+.lamp .glow{ position:absolute; top:14px; left:50%; transform:translateX(-50%);
+  width:170px; height:170px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,220,140,.55), transparent 65%);
+  animation:lampglow 3.4s ease-in-out infinite; }
+@keyframes lampglow{ 0%,100%{opacity:.7} 50%{opacity:1} }
 
-  #end-msg.show {
-    display: flex;
-    opacity: 1;
-  }
+/* ============ 场景2 折纸飞机 ============ */
+#s2 .floor{ position:absolute; left:0; right:0; bottom:0; height:26%;
+  background:linear-gradient(var(--paper-d), #EBDCC0); }
+#s2 .window{ top:12%; right:12%; }
+#s2 .bed{
+  position:absolute; left:8%; bottom:12%;
+  width:60%; height:22%;
+}
+#s2 .blanket{
+  position:absolute; left:0; top:14%; width:100%; height:86%;
+  background:linear-gradient(160deg, var(--mint), #8FCEA8);
+  border:2px solid var(--ink); border-radius:22px 22px 14px 14px;
+}
+#s2 .boy{
+  position:absolute; left:46%; bottom:24%;
+  transform:translateX(-50%);
+}
+#s2 .boy .char-slot{ position:relative; }
+.paper-sheet{
+  position:absolute; width:44px; height:44px;
+  background:#FFFDF6; border:2px solid var(--ink);
+  box-shadow:2px 3px 0 rgba(90,70,50,.15);
+  transform-origin:center;
+}
+#s2 .paper-sheet{ left:calc(46% + 36px); bottom:27%; z-index:3; }
+#s2-mini-plane{
+  position:absolute; width:30px; height:40px;
+  left:calc(46% + 50px); bottom:26%; z-index:3;
+  opacity:0; transform:rotate(0deg) scale(.4);
+  transform-origin:center;
+  filter:drop-shadow(1px 2px 2px rgba(90,70,50,.25));
+}
+#s2-mini-plane.show{
+  opacity:1; transform:rotate(38deg) scale(1);
+  transition:opacity .3s ease, transform .55s cubic-bezier(.34,1.56,.64,1);
+}
 
-  #end-msg span {
-    color: #FFB6C1;
-    font-size: clamp(18px, 5vw, 36px);
-    font-weight: 300;
-    letter-spacing: 4px;
-    animation: pulse 2s ease-in-out infinite;
-  }
+/* ============ 场景3 飞行之旅 ============ */
+#s3 .sky{ position:absolute; inset:0;
+  background:linear-gradient(180deg, #BFE3F5 0%, #D9EFFB 55%, #FFEFD4 92%, #FFE3B8 100%); }
+/* 雪山段：清冷的天空 */
+#s3 .seg:first-child{ background:linear-gradient(180deg,#D3E6FA 0%,#EAF3FC 62%,#F8FBFE 100%); }
+/* 飘雪 */
+.snow{ position:absolute; top:-14px; width:7px; height:7px; border-radius:50%;
+  background:rgba(255,255,255,.92); box-shadow:0 0 6px rgba(255,255,255,.8);
+  animation:snowfall 6s linear infinite; pointer-events:none; }
+@keyframes snowfall{ 0%{ transform:translateY(-2vh) } 100%{ transform:translateY(106vh) } }
+.strip-holder{ position:absolute; inset:0; width:400vw; display:flex;
+  animation:travel 11s linear forwards; }
+@keyframes travel{ from{transform:translateX(0)} to{transform:translateX(-300vw)} }
+.seg{ width:100vw; height:100vh; position:relative; flex:none; }
+.seg svg{ position:absolute; inset:0; width:100%; height:100%; }
+#s3 .sun{
+  position:absolute; left:14vw; top:14vh; width:11vw; height:11vw; min-width:54px; min-height:54px;
+  border-radius:50%;
+  background:radial-gradient(circle at 38% 36%, #FFF3C4, var(--sun) 70%, #F5B93E);
+  box-shadow:0 0 34px 12px rgba(255,209,102,.6);
+  animation:sunrise 11s ease-in-out forwards;
+}
+#s3 .sun::after{
+  content:""; position:absolute; inset:-55%;
+  background:repeating-conic-gradient(from 0deg, rgba(255,209,102,.30) 0deg 9deg, transparent 9deg 24deg);
+  border-radius:50%;
+  animation:spin 24s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg) } }
+@keyframes sunrise{ from{transform:translateY(12vh)} to{transform:translateY(2vh)} }
+.cloud{ position:absolute; border-radius:60px; pointer-events:none;
+  background:rgba(255,255,255,.88);
+  box-shadow:0 3px 8px rgba(126,170,200,.25); }
+.cloud::before,.cloud::after{ content:""; position:absolute; border-radius:50%; background:inherit; }
+.cloud::before{ width:60%; height:130%; left:14%; top:-55%; }
+.cloud::after{ width:44%; height:100%; right:12%; top:-42%; }
+.c1{ width:150px; height:46px; top:12%; animation:clouddrift 26s linear infinite; }
+.c2{ width:110px; height:34px; top:26%; animation:clouddrift 34s linear infinite reverse; }
+.c3{ width:86px; height:28px; top:20%; animation:clouddrift 22s linear infinite; }
+@keyframes clouddrift{ from{left:-200px} to{left:110vw} }
+.bird{ position:absolute; width:34px; height:16px; pointer-events:none;
+  animation:birdfly 7s ease-in-out infinite; transform-origin:center; }
+.bird svg{ width:100%; height:100%; display:block; }
+@keyframes birdfly{ 0%{left:-40px; transform:translateY(0)} 45%{transform:translateY(-26px)} 100%{left:104vw; transform:translateY(0)} }
+.b2{ top:20%; animation-duration:9s; animation-delay:2s; }
+/* 大海上的小船：左右摇摆 */
+.boat{ animation:boatrock 3.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center bottom; }
+@keyframes boatrock{ 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg)} }
 
-  @keyframes pulse {
-    0%, 100% { opacity: 0.7; }
-    50% { opacity: 1; }
-  }
+/* ============ 场景4/5 相框蒙太奇 ============ */
+.frame{
+  position:absolute; left:50%; top:52%; transform:translate(-50%,-54%);
+  width:min(84vw,330px); aspect-ratio:3/3.6;
+  background:linear-gradient(#FFFDF6,#F7EFDD);
+  border:2.5px dashed var(--ink); border-radius:16px;
+  box-shadow:0 10px 22px rgba(90,70,50,.16), inset 0 0 0 6px #FFFDF6;
+  overflow:hidden;
+}
+.beat{ position:absolute; inset:0; opacity:0; transition:opacity .5s ease; }
+.beat.on{ opacity:1; }
+.beat-cap{
+  position:absolute; left:0; right:0; bottom:9%;
+  text-align:center;
+  font-size:clamp(18px,4.4vw,24px);
+  letter-spacing:.14em; color:var(--ink);
+  opacity:0;
+  clip-path:inset(0 100% 0 0);
+  transition:opacity .4s ease .15s, clip-path .8s steps(8) .15s;
+}
+.beat.on .beat-cap{ opacity:1; clip-path:inset(0 0 0 0); }
+.beat-sky{ position:absolute; inset:0; }
+.beat-day{ background:linear-gradient(180deg,#BFE3F5,#E8F6FC 60%,#FFF2D6); }
+.beat-dusk{ background:linear-gradient(180deg,#F6C79B,#FFE3B8 55%,#FFD9A0); }
+.beat-eve{ background:linear-gradient(180deg,#6B7BAE,#93A5CF 45%,#C9A9CE); }
+.mini-sun{ position:absolute; border-radius:50%;
+  background:radial-gradient(circle at 38% 36%, #FFF3C4, var(--sun) 70%, #F5B93E);
+  box-shadow:0 0 20px 6px rgba(255,209,102,.55); }
+.mt-sun{ width:52px; height:52px; right:14%; top:12%; }
+.dusk-sun{ width:88px; height:88px; left:50%; bottom:-10%; transform:translateX(-50%);
+  box-shadow:0 0 30px 10px rgba(255,200,110,.6); }
+.table{ position:absolute; left:50%; bottom:12%; transform:translateX(-50%);
+  width:70%; height:12%;
+  background:linear-gradient(#DDB98A,#CDA474);
+  border:2px solid var(--ink); border-radius:10px;
+  box-shadow:0 5px 0 rgba(90,70,50,.18); }
+.bowl{ position:absolute; left:50%; bottom:22%; transform:translateX(-50%);
+  width:34%; aspect-ratio:1.4; border-radius:50% 50% 42% 42%;
+  background:linear-gradient(#FFC9B8,#F3A28F);
+  border:2px solid var(--ink);
+  box-shadow:inset 0 -6px 0 rgba(90,70,50,.12); }
+.bowl::before{ content:""; position:absolute; left:10%; right:10%; top:16%; height:36%; border-radius:50%;
+  background:#FFF7EA; }
+.steam{ position:absolute; left:50%; bottom:48%; transform:translateX(-50%); pointer-events:none; }
+.steam path{ fill:none; stroke:rgba(138,114,88,.5); stroke-width:2.4; stroke-linecap:round; }
+.steam path:nth-child(1){ animation:steam1 2.6s ease-in-out infinite; }
+.steam path:nth-child(2){ animation:steam1 2.6s ease-in-out .9s infinite; }
+.steam path:nth-child(3){ animation:steam1 2.6s ease-in-out 1.7s infinite; }
+@keyframes steam1{ 0%{opacity:0; transform:translateY(6px)} 35%{opacity:.8} 100%{opacity:0; transform:translateY(-16px)} }
+.desk{ position:absolute; left:6%; right:6%; bottom:10%; height:15%;
+  background:linear-gradient(#DDB98A,#C9A06B);
+  border:2px solid var(--ink); border-radius:8px;
+  box-shadow:0 5px 0 rgba(90,70,50,.18); }
+/* 学习场景：打开的书本 */
+.book{ position:absolute; left:50%; bottom:27%; transform:translateX(-50%) rotate(-4deg); width:44%; }
+/* 散步场景：小路与树木 */
+.path{ position:absolute; left:6%; right:6%; bottom:11%; height:13%;
+  background:linear-gradient(#EAD9B8,#DFC9A0);
+  border:2px solid var(--ink);
+  border-radius:70% 40% 60% 40% / 30% 30% 40% 40%; }
+.tree{ position:absolute; bottom:22%; width:34px; height:56px; pointer-events:none; }
+.tree::before{
+  content:""; position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+  width:8px; height:26px;
+  background:linear-gradient(#A07852,#8A5A44);
+  border:2px solid var(--ink); border-radius:3px;
+}
+.tree::after{
+  content:""; position:absolute; bottom:18px; left:50%; transform:translateX(-50%);
+  width:38px; height:32px;
+  background:linear-gradient(#9BD8B1,#7CBF97);
+  border:2px solid var(--ink); border-radius:50% 50% 42% 42%;
+}
+.tree.t1{ left:9%; }
+.tree.t2{ right:11%; bottom:19%; transform:scale(.78); transform-origin:bottom center; }
+.bench{ position:absolute; left:50%; bottom:14%; transform:translateX(-50%);
+  width:64%; height:9%;
+  background:#DDB98A; border:2px solid var(--ink); border-radius:8px;
+  box-shadow:0 5px 0 rgba(90,70,50,.18); }
+/* 走路扬尘 */
+.puff{ position:absolute; width:9px; height:7px; border-radius:50%;
+  background:rgba(138,114,88,.35); opacity:0; pointer-events:none; }
+.puff1{ left:43%; bottom:14%; animation:puff 1.3s ease-out infinite; }
+.puff2{ left:57%; bottom:14%; animation:puff 1.3s ease-out .65s infinite; }
+@keyframes puff{ 0%{opacity:.75; transform:translate(0,0) scale(.55)} 100%{opacity:0; transform:translate(-12px,7px) scale(1.05)} }
+
+/* ============ 场景6 同时抬头 ============ */
+#s6 .split{ position:absolute; top:0; bottom:0; width:50%; }
+#s6 .left{ left:0; background:linear-gradient(180deg,#DCE6F8 0%,#EFEAF2 55%,var(--paper) 100%); }
+#s6 .right{ right:0; background:linear-gradient(180deg,#F6E3EA 0%,#F3EBEC 55%,var(--paper) 100%); }
+#s6 .divider{ position:absolute; left:50%; top:6%; bottom:16%;
+  border-left:2.5px dashed rgba(90,70,50,.35); }
+.moon-morph{ position:absolute; left:50%; top:9%; transform:translateX(-50%);
+  width:min(26vw,150px); aspect-ratio:1; }
+.moon-morph .mm{ position:absolute; inset:0; transition:opacity .9s ease, transform .9s cubic-bezier(.34,1.56,.64,1); }
+.moon-morph .mm.moon{ background:radial-gradient(circle at 38% 34%, #FFF6CF, #F7DE8C 68%, #EFCE7B);
+  border-radius:50%;
+  box-shadow:0 0 30px 8px rgba(255,233,168,.55); }
+.moon-morph .mm.heart{ opacity:0; transform:scale(.2); }
+.moon-morph.morphed .mm.moon{ opacity:0; transform:scale(.3); }
+.moon-morph.morphed .mm.heart{ opacity:1; transform:scale(1); }
+.moon-morph .mm.heart svg{ width:100%; height:100%; display:block;
+  filter:drop-shadow(0 0 14px rgba(255,126,103,.6)); }
+/* 两颗心意之心：从两侧飘向月亮 */
+.wish-heart{ position:absolute; width:26px; height:24px; z-index:3; opacity:0; pointer-events:none;
+  animation:wishfly 5s ease-in-out 1.8s infinite; }
+.wish-l{ left:6%; top:38%; --tx:30vw; }
+.wish-r{ right:6%; top:38%; --tx:-30vw; animation-delay:2.3s; }
+@keyframes wishfly{
+  0%{ opacity:0; transform:translate(0,0) scale(.4) }
+  15%{ opacity:.95; transform:translate(0,-12px) scale(1) }
+  65%{ opacity:.85 }
+  100%{ opacity:0; transform:translate(var(--tx),-34vh) scale(.5) }
+}
+.moon-morph.morphed::after{
+  content:""; position:absolute; inset:-20%; border-radius:50%;
+  border:2.5px solid rgba(255,126,103,.55);
+  animation:heartring 2.4s ease-out infinite;
+}
+@keyframes heartring{
+  from{ transform:scale(.35); opacity:.9 }
+  to{ transform:scale(1.35); opacity:0 }
+}
+
+/* ============ 场景7 心意送达 ============ */
+#s7 .room-bg{ position:absolute; inset:0;
+  background:linear-gradient(180deg, #F7ECD8 0%, var(--paper) 60%, #F1E2C6 100%); }
+#s7 .floor{ position:absolute; left:0; right:0; bottom:0; height:22%;
+  background:linear-gradient(var(--paper-d), #EBDCC0); }
+#s7 .window{ left:7%; right:auto; top:10%; width:40%; min-width:130px; }
+#s7 .sill{
+  position:absolute; left:6%; top:60%; width:42%; height:14px;
+  background:linear-gradient(#DDB98A,#C9A06B);
+  border:2px solid var(--ink); border-radius:6px;
+  box-shadow:0 5px 0 rgba(90,70,50,.18);
+}
+/* 窗台小盆栽 */
+#s7 .pot{
+  position:absolute; left:36%; top:55.5%; width:30px; height:34px;
+  pointer-events:none; z-index:4;
+}
+#s7 .pot::before{ /* 花盆 */
+  content:""; position:absolute; left:3px; top:14px; width:24px; height:18px;
+  background:linear-gradient(#E8907A,#D97B64);
+  border:2px solid var(--ink); border-radius:3px 3px 7px 7px;
+}
+#s7 .pot::after{ /* 泥土 */
+  content:""; position:absolute; left:5px; top:14px; width:20px; height:6px;
+  background:#8A5A44; border-radius:2px;
+}
+#s7 .pot .leaf{
+  position:absolute; width:12px; height:16px;
+  background:linear-gradient(#9BD8B1,#7CBF97);
+  border:2px solid var(--ink); border-radius:60% 60% 40% 40%;
+  transform-origin:bottom center;
+}
+#s7 .pot .l1{ left:9px; top:-2px; animation:sway1 3.4s ease-in-out infinite; transform-origin:center bottom; }
+#s7 .pot .l2{ left:-2px; top:4px; animation:sway2 3.4s ease-in-out 1.1s infinite; transform-origin:center bottom; }
+#s7 .pot .l3{ left:20px; top:4px; animation:sway3 3.4s ease-in-out 2.2s infinite; transform-origin:center bottom; }
+@keyframes sway1{ 0%,100%{transform:rotate(-14deg)} 50%{transform:rotate(2deg)} }
+@keyframes sway2{ 0%,100%{transform:rotate(-36deg)} 50%{transform:rotate(-20deg)} }
+@keyframes sway3{ 0%,100%{transform:rotate(24deg)} 50%{transform:rotate(38deg)} }
+#s7 .girl{ position:absolute; left:46%; bottom:20%; width:35.4vh; height:42vh; }
+#s7 .girl .char-slot{ position:absolute; left:0; top:0; width:100%; height:100%; }
+.land-glow{
+  position:absolute; width:150px; height:150px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,209,102,.7), rgba(255,126,103,.35) 45%, transparent 70%);
+  opacity:0; transform:translate(-50%,-50%) scale(.4);
+  transition:opacity .5s ease, transform .8s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;
+}
+.land-glow.on{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+.land-heart{
+  position:absolute; width:58px; height:52px;
+  opacity:0; transform:translate(-50%,-50%) scale(.2);
+  transition:opacity .4s ease, transform .7s cubic-bezier(.34,1.7,.5,1);
+  pointer-events:none;
+}
+.land-heart.on{ opacity:1; transform:translate(-50%,-50%) scale(1); }
+.land-heart svg{ width:100%; height:100%; display:block;
+  filter:drop-shadow(0 0 12px rgba(255,126,103,.75)); }
+.spark{
+  position:absolute; width:9px; height:9px; border-radius:50%;
+  background:radial-gradient(circle, #FFF6CF, var(--sun) 70%);
+  box-shadow:0 0 8px 2px rgba(255,209,102,.55);
+  opacity:0; pointer-events:none;
+}
+.spark.burst{ animation:sparkburst 1.5s ease-out forwards; }
+@keyframes sparkburst{
+  from{ opacity:1; transform:translate(0,0) scale(1) }
+  to{ opacity:0; transform:translate(var(--dx,0px),var(--dy,0px)) scale(.35) }
+}
+
+/* ============ 场景8 结尾 ============ */
+#s8{ display:flex; flex-direction:column; align-items:center; justify-content:center; }
+#finale-hearts{ position:absolute; inset:0; overflow:hidden; }
+.h{ position:absolute; width:22px; height:20px; margin:-10px 0 0 -11px;
+  will-change:transform; opacity:0; }
+.h svg{ width:100%; height:100%; display:block; }
+.h.in{ opacity:1; transition:transform 2.4s cubic-bezier(.3,1.12,.4,1); }
+.h.breath{ animation:breath 3.4s ease-in-out infinite; animation-delay:var(--d,0s); }
+@keyframes breath{ 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-7px) scale(1.07)} }
+.dust{ position:absolute; width:6px; height:6px; border-radius:50%;
+  background:radial-gradient(circle, #FFF6CF, var(--sun) 75%);
+  opacity:0; animation:dustrise 5.5s linear infinite; pointer-events:none; }
+@keyframes dustrise{
+  0%{ transform:translateY(0); opacity:0 }
+  12%{ opacity:.85 }
+  100%{ transform:translateY(-48vh); opacity:0 }
+}
+.finale-t1,.finale-t2{
+  position:relative; z-index:5; text-align:center;
+  opacity:0; transform:translateY(16px);
+  transition:opacity .9s ease, transform .9s ease;
+}
+.finale-t1{ font-size:clamp(28px,7vw,46px); letter-spacing:.24em; text-indent:.24em; }
+.finale-t2{ margin-top:18px; font-size:clamp(24px,6vw,40px); letter-spacing:.2em; text-indent:.2em; }
+.finale-t2 .hglyph{ color:var(--coral); display:inline-block; animation:heartbeat 1.6s ease-in-out infinite; }
+@keyframes heartbeat{ 0%,100%{transform:scale(1)} 30%{transform:scale(1.25)} 45%{transform:scale(1)} 60%{transform:scale(1.15)} }
+.finale-t1.show,.finale-t2.show{ opacity:1; transform:none; }
+.btn{
+  position:relative; z-index:5;
+  margin-top:34px;
+  padding:12px 34px;
+  font-family:var(--font-hand);
+  font-size:clamp(15px,3.8vw,19px);
+  letter-spacing:.2em; text-indent:.2em;
+  color:var(--ink);
+  background:linear-gradient(#FFFDF6,#F5ECDA);
+  border:2px solid var(--ink); border-radius:40px;
+  cursor:pointer;
+  box-shadow:0 4px 0 rgba(90,70,50,.25);
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+.btn:active{ transform:translateY(3px); box-shadow:0 1px 0 rgba(90,70,50,.25); }
+
+/* ============ 纸飞机 ============ */
+#plane{
+  position:absolute; left:0; top:0; z-index:50;
+  width:52px; height:68px;
+  opacity:0; pointer-events:none;
+  will-change:transform;
+  filter:drop-shadow(2px 4px 3px rgba(90,70,50,.28));
+  transition:opacity .35s ease;
+}
+
+/* ============ UI ============ */
+#skip-hint{
+  position:absolute; left:50%; bottom:2.6%;
+  transform:translateX(-50%);
+  z-index:60;
+  font-size:12px; letter-spacing:.25em; text-indent:.25em;
+  color:var(--ink-s); opacity:0; pointer-events:none;
+  transition:opacity .4s ease;
+  animation:pulse 2.2s ease-in-out infinite;
+}
+#skip-hint.on{ opacity:.85; }
+#music-toggle{
+  position:fixed; right:calc(14px + env(safe-area-inset-right));
+  bottom:calc(16px + env(safe-area-inset-bottom));
+  z-index:110;
+  width:46px; height:46px; border-radius:50%;
+  background:linear-gradient(#FFFDF6,#F5ECDA);
+  border:2px solid var(--ink);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer;
+  box-shadow:0 3px 0 rgba(90,70,50,.22);
+  transition:transform .15s ease;
+}
+#music-toggle:active{ transform:translateY(2px); }
+#music-toggle svg{ width:22px; height:22px; }
+#music-toggle .strike{ opacity:0; transition:opacity .2s ease; }
+#music-toggle.off .strike{ opacity:1; }
+
+@media (max-width:480px){
+  .caption{ bottom:8.5%; }
+  #s6 .divider{ bottom:20%; }
+}
+@media (max-height:520px){
+  .char-slot{ height:50%; }
+  .char-slot.m{ height:38%; }
+}
 </style>
 </head>
 <body>
-<div id="stage"></div>
-<div id="tap-hint"><span>轻触屏幕开始</span></div>
-<div id="end-msg"><span>I Love You Forever</span></div>
+<div id="stage">
+
+  <!-- 开始页 -->
+  <div id="start-screen">
+    <div class="start-hearts" id="start-hearts"></div>
+    <h1 class="start-title">给你一份小小的动画</h1>
+    <svg class="start-deco" viewBox="0 0 220 42" aria-hidden="true">
+      <path d="M22 30 Q110 6 198 30" fill="none" stroke="rgba(138,114,88,.5)" stroke-width="2" stroke-dasharray="1 9" stroke-linecap="round"/>
+      <g transform="translate(96,16) scale(1.05)"><path d="M16 28C4 18 2 9 5.5 4.6C8 1.4 12 1.5 16 5.8C20 1.5 24 1.4 26.5 4.6C30 9 28 18 16 28Z" fill="#7EC8E3" stroke="#5A4632" stroke-width="1.4"/></g>
+      <g transform="translate(128,10) scale(1.3)"><path d="M16 28C4 18 2 9 5.5 4.6C8 1.4 12 1.5 16 5.8C20 1.5 24 1.4 26.5 4.6C30 9 28 18 16 28Z" fill="#FF7E67" stroke="#5A4632" stroke-width="1.4"/></g>
+    </svg>
+    <p class="start-sub">—— 七夕 · 给远方的你 ——</p>
+    <div class="start-hint">轻触屏幕开始</div>
+  </div>
+
+  <!-- 场景1 深夜·想念 -->
+  <section class="scene" id="s1">
+    <div class="floor"></div>
+    <div class="window">
+      <div class="moon"></div>
+      <div class="star" style="left:62%; top:22%; animation-delay:.4s"></div>
+      <div class="star" style="left:76%; top:46%; animation-delay:1.1s"></div>
+      <div class="star" style="left:40%; top:64%; animation-delay:.8s"></div>
+      <div class="star" style="left:24%; top:38%; animation-delay:1.6s"></div>
+    </div>
+    <div class="moonbeam"></div>
+    <div class="bed">
+      <div class="sleeper">
+        <div class="char-slot" data-char data-body="#7EC8E3" data-arms="none" data-legs="none" data-hair="sprout" data-cls="breathe"></div>
+      </div>
+      <div class="blanket"></div>
+      <div class="pillow"></div>
+    </div>
+    <div class="lamp" style="left:26%; bottom:26%;">
+      <div class="shade"></div><div class="glow" style="opacity:.35"></div><div class="stand"></div>
+    </div>
+    <p class="caption">睡不着的时候，就会想到你。</p>
+  </section>
+
+  <!-- 场景2 折纸飞机 -->
+  <section class="scene" id="s2">
+    <div class="floor"></div>
+    <div class="window">
+      <div class="moon"></div>
+      <div class="star" style="left:62%; top:22%; animation-delay:.3s"></div>
+      <div class="star" style="left:76%; top:46%; animation-delay:1.2s"></div>
+      <div class="star" style="left:40%; top:64%; animation-delay:.9s"></div>
+    </div>
+    <div class="bed">
+      <div class="blanket"></div>
+    </div>
+    <div class="lamp" style="left:16%; bottom:22%;">
+      <div class="shade"></div><div class="glow"></div><div class="stand"></div>
+    </div>
+    <div class="boy">
+      <div class="char-slot" data-char data-body="#7EC8E3" data-arms="hold" data-legs="sit" data-hair="sprout"></div>
+    </div>
+    <div class="paper-sheet" id="s2-paper"></div>
+    <svg id="s2-mini-plane" viewBox="0 0 60 80" aria-hidden="true">
+      <path d="M30 4 L42 74 L30 58 L18 74 Z" fill="#FFFDF6" stroke="#5A4632" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M30 4 L30 58 L18 74 Z" fill="#EFE2CE"/>
+      <path d="M30 4 L42 74 L30 58 Z" fill="#FFF9EC"/>
+    </svg>
+  </section>
+
+  <!-- 场景3 飞行之旅 -->
+  <section class="scene" id="s3">
+    <div class="sky"></div>
+    <div class="sun"></div>
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3" style="top:8%"></div>
+    <div class="bird"><svg viewBox="0 0 34 16"><path d="M2 8 Q10 0 17 8 Q24 0 32 8" fill="none" stroke="#5A4632" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+    <div class="bird b2"><svg viewBox="0 0 34 16"><path d="M2 8 Q10 0 17 8 Q24 0 32 8" fill="none" stroke="#5A4632" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <div class="strip-holder">
+      <div class="seg">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+          <!-- 远山 -->
+          <path d="M0 74 L30 48 L55 68 L80 46 L100 64 L100 100 L0 100 Z" fill="#A8C8E8" opacity=".9"/>
+          <!-- 主雪山 -->
+          <path d="M0 100 L0 36 L20 10 L40 42 L58 18 L78 46 L100 26 L100 100 Z" fill="#F7FBFF"/>
+          <path d="M0 100 L0 36 L20 10 L40 42 L58 18 L78 46 L100 26 L100 100 Z" fill="none" stroke="#5A4632" stroke-width="1.6"/>
+          <path d="M58 18 L78 46 L100 26 L100 100 L58 100 Z" fill="#DCEBF7" opacity=".85"/>
+          <path d="M20 10 L40 42 L58 18 L58 100 L20 100 Z" fill="#EAF3FB" opacity=".9"/>
+          <!-- 雪地 -->
+          <path d="M0 100 L0 82 Q25 75 50 82 T100 82 L100 100 Z" fill="#F0F6FC"/>
+          <!-- 松树 -->
+          <path d="M14 84 L22 66 L30 84 Z" fill="#5E8C6E" stroke="#5A4632" stroke-width="1.2"/>
+          <path d="M14 75 L22 57 L30 75 Z" fill="#6FA383" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="20.5" y="84" width="3.5" height="8" fill="#8A5A44"/>
+          <path d="M76 88 L84 70 L92 88 Z" fill="#5E8C6E" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="82" y="88" width="3.5" height="6" fill="#8A5A44"/>
+        </svg>
+        <i class="snow" style="left:18%; animation-delay:0s"></i>
+        <i class="snow" style="left:46%; animation-delay:1.6s"></i>
+        <i class="snow" style="left:72%; animation-delay:3s"></i>
+      </div>
+      <div class="seg">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+          <path d="M0 60 L100 52 L100 100 L0 100 Z" fill="#7EC8E3"/>
+          <path d="M0 68 Q12 62 25 68 T50 68 T75 68 T100 68 L100 100 L0 100 Z" fill="#9BD7EC" opacity=".9"/>
+          <path d="M0 78 Q15 72 30 78 T60 78 T90 78 T100 78 L100 100 L0 100 Z" fill="#B8E4F2" opacity=".8"/>
+          <g class="boat">
+            <path d="M36 76 L60 74 L56 84 Q46 88 38 84 Z" fill="#8A5A44" stroke="#5A4632" stroke-width="1.4"/>
+            <path d="M52 75 L48 62 L58 70 Z" fill="#FFFDF6" stroke="#5A4632" stroke-width="1.2" stroke-linejoin="round"/>
+          </g>
+        </svg>
+      </div>
+      <div class="seg">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+          <rect x="6" y="42" width="14" height="30" fill="#F3C9B6" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="24" y="30" width="18" height="42" fill="#FFDFD3" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="46" y="46" width="12" height="26" fill="#FBE6AE" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="62" y="26" width="16" height="46" fill="#F3C9B6" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="82" y="40" width="13" height="32" fill="#FFDFD3" stroke="#5A4632" stroke-width="1.2"/>
+          <rect x="30" y="36" width="5" height="6" fill="#8A7258"/>
+          <rect x="40" y="36" width="5" height="6" fill="#8A7258"/>
+          <rect x="68" y="32" width="5" height="6" fill="#8A7258"/>
+          <rect x="78" y="32" width="5" height="6" fill="#8A7258"/>
+          <path d="M0 100 L0 72 Q25 66 50 72 T100 72 L100 100 Z" fill="#E8C9A4"/>
+        </svg>
+      </div>
+      <div class="seg">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+          <rect y="58" width="100" height="42" fill="#FFD166"/>
+          <path d="M0 62 L0 58 L10 58 L10 62 Z M15 62 L15 56 L25 56 L25 62 Z M30 62 L30 57 L40 57 L40 62 Z M45 62 L45 55 L55 55 L55 62 Z M60 62 L60 57 L70 57 L70 62 Z M75 62 L75 56 L85 56 L85 62 Z M90 62 L90 58 L100 58 L100 62 Z" fill="#E8B23A"/>
+          <path d="M0 100 L0 78 Q25 72 50 78 T100 78 L100 100 Z" fill="#F5C95C"/>
+        </svg>
+      </div>
+    </div>
+    <p class="caption">心意这东西，翻山越海也要送到。</p>
+  </section>
+
+  <!-- 场景4 我的一天 -->
+  <section class="scene" id="s4">
+    <div class="frame">
+      <div class="beat" data-beat="0">
+        <div class="beat-sky beat-day"></div>
+        <div class="mini-sun mt-sun"></div>
+        <div class="char-slot m" data-char data-body="#7EC8E3" data-arms="up" data-hair="sprout"></div>
+        <p class="beat-cap">起床啦</p>
+      </div>
+      <div class="beat" data-beat="1">
+        <div class="beat-sky beat-day"></div>
+        <div class="mini-sun mt-sun" style="right:auto; left:12%;"></div>
+        <div class="table"></div>
+        <div class="bowl"></div>
+        <svg class="steam" viewBox="0 0 60 34" width="60" height="34">
+          <path d="M22 30 Q18 20 24 12"/><path d="M30 30 Q26 20 32 10"/><path d="M38 30 Q34 20 40 13"/>
+        </svg>
+        <div class="char-slot small" style="left:50%; bottom:24%; transform:translateX(-50%);" data-char data-body="#7EC8E3" data-arms="hold" data-legs="sit" data-mouth="smile" data-hair="sprout"></div>
+        <p class="beat-cap">有好好吃饭</p>
+      </div>
+      <div class="beat" data-beat="2">
+        <div class="beat-sky beat-day"></div>
+        <div class="desk"></div>
+        <svg class="book" viewBox="0 0 120 84">
+          <path d="M60 8 L60 74" stroke="#5A4632" stroke-width="2.5"/>
+          <path d="M60 8 Q44 2 24 8 L24 60 Q44 54 60 60" fill="#FFFDF6" stroke="#5A4632" stroke-width="2"/>
+          <path d="M60 8 Q76 2 96 8 L96 60 Q76 54 60 60" fill="#FFF7EA" stroke="#5A4632" stroke-width="2"/>
+          <line x1="34" y1="22" x2="50" y2="20" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="34" y1="32" x2="50" y2="30" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="34" y1="42" x2="48" y2="40" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="72" y1="22" x2="88" y2="20" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="72" y1="32" x2="88" y2="30" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div class="char-slot small" style="left:50%; bottom:24%; transform:translateX(-50%);" data-char data-body="#7EC8E3" data-arms="typing" data-legs="sit" data-hair="sprout"></div>
+        <p class="beat-cap">认真学习中</p>
+      </div>
+      <div class="beat" data-beat="3">
+        <div class="beat-sky beat-day"></div>
+        <div class="mini-sun mt-sun"></div>
+        <div class="tree t1"></div>
+        <div class="tree t2"></div>
+        <div class="path"></div>
+        <span class="puff puff1"></span>
+        <span class="puff puff2"></span>
+        <div class="char-slot m walk" data-char data-body="#7EC8E3" data-legs="walk" data-hair="sprout"></div>
+        <p class="beat-cap">饭后散散步</p>
+      </div>
+      <div class="beat" data-beat="4">
+        <div class="beat-sky beat-dusk"></div>
+        <div class="dusk-sun"></div>
+        <div class="char-slot m walk" data-char data-body="#7EC8E3" data-legs="walk" data-hair="sprout"></div>
+        <p class="beat-cap">看到好美的夕阳</p>
+      </div>
+      <div class="beat" data-beat="5">
+        <div class="beat-sky beat-eve"></div>
+        <div class="moon" style="width:26%; top:10%; right:14%; left:auto;"></div>
+        <div class="bench"></div>
+        <div class="char-slot small" style="left:50%; bottom:26%; transform:translateX(-50%);" data-char data-body="#7EC8E3" data-arms="down" data-legs="sit" data-eyes="up" data-hair="sprout"></div>
+        <p class="beat-cap">要是你也在就好了</p>
+      </div>
+    </div>
+    <p class="caption">我的一天</p>
+  </section>
+
+  <!-- 场景5 你的一天 -->
+  <section class="scene" id="s5">
+    <div class="frame">
+      <div class="beat" data-beat="0">
+        <div class="beat-sky beat-day"></div>
+        <div class="mini-sun mt-sun"></div>
+        <div class="desk"></div>
+        <svg class="book" viewBox="0 0 120 84">
+          <path d="M60 8 L60 74" stroke="#5A4632" stroke-width="2.5"/>
+          <path d="M60 8 Q44 2 24 8 L24 60 Q44 54 60 60" fill="#FFFDF6" stroke="#5A4632" stroke-width="2"/>
+          <path d="M60 8 Q76 2 96 8 L96 60 Q76 54 60 60" fill="#FFF7EA" stroke="#5A4632" stroke-width="2"/>
+          <line x1="34" y1="22" x2="50" y2="20" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="34" y1="32" x2="50" y2="30" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="34" y1="42" x2="48" y2="40" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="72" y1="22" x2="88" y2="20" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="72" y1="32" x2="88" y2="30" stroke="#8A7258" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <div class="char-slot small" style="left:50%; bottom:24%; transform:translateX(-50%);" data-char data-body="#FF7E67" data-arms="typing" data-legs="sit" data-hair="bun"></div>
+      </div>
+      <div class="beat" data-beat="1">
+        <div class="beat-sky beat-day"></div>
+        <div class="table"></div>
+        <div class="bowl"></div>
+        <svg class="steam" viewBox="0 0 60 34" width="60" height="34">
+          <path d="M22 30 Q18 20 24 12"/><path d="M30 30 Q26 20 32 10"/><path d="M38 30 Q34 20 40 13"/>
+        </svg>
+        <div class="char-slot small" style="left:50%; bottom:24%; transform:translateX(-50%);" data-char data-body="#FF7E67" data-arms="hold" data-legs="sit" data-mouth="smile" data-hair="bun"></div>
+      </div>
+      <div class="beat" data-beat="2">
+        <div class="beat-sky beat-eve"></div>
+        <div class="lamp" style="left:56%; bottom:10%;">
+          <div class="shade"></div><div class="glow"></div><div class="stand"></div>
+        </div>
+        <div class="window" style="left:auto; right:5%; top:8%; width:42%;">
+          <div class="moon"></div>
+          <div class="star" style="left:66%; top:26%; animation-delay:.5s"></div>
+          <div class="star" style="left:38%; top:60%; animation-delay:1.3s"></div>
+          <div class="star" style="left:20%; top:40%; animation-delay:.9s"></div>
+        </div>
+        <div class="bed bed-s5">
+          <div class="sleeper">
+            <div class="char-slot" data-char data-arms="none" data-legs="none" data-eyes="up" data-hair="bun"></div>
+          </div>
+          <div class="blanket"></div>
+          <div class="pillow"></div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">你那边，也在好好生活吧。</p>
+  </section>
+
+  <!-- 场景6 同时抬头 -->
+  <section class="scene" id="s6">
+    <div class="split left"></div>
+    <div class="split right"></div>
+    <div class="divider"></div>
+    <div class="moon-morph" id="moon-morph">
+      <div class="mm moon"></div>
+      <div class="mm heart">
+        <svg viewBox="0 0 100 88">
+          <path d="M50 84 C20 62 4 44 4 26 C4 10 16 2 28 2 C38 2 46 8 50 18 C54 8 62 2 72 2 C84 2 96 10 96 26 C96 44 80 62 50 84 Z" fill="#FF7E67"/>
+          <path d="M50 84 C20 62 4 44 4 26 C4 10 16 2 28 2 C38 2 46 8 50 18 C54 8 62 2 72 2 C84 2 96 10 96 26 C96 44 80 62 50 84 Z" fill="none" stroke="#5A4632" stroke-width="3"/>
+        </svg>
+      </div>
+    </div>
+    <svg class="wish-heart wish-l" viewBox="0 0 32 30"><path d="M16 28C4 18 2 9 5.5 4.6C8 1.4 12 1.5 16 5.8C20 1.5 24 1.4 26.5 4.6C30 9 28 18 16 28Z" fill="#7EC8E3" stroke="#5A4632" stroke-width="1.6"/></svg>
+    <svg class="wish-heart wish-r" viewBox="0 0 32 30"><path d="M16 28C4 18 2 9 5.5 4.6C8 1.4 12 1.5 16 5.8C20 1.5 24 1.4 26.5 4.6C30 9 28 18 16 28Z" fill="#FF7E67" stroke="#5A4632" stroke-width="1.6"/></svg>
+    <div class="char-slot m bob" style="left:25%; bottom:16%; margin-left:-14.3vh;" data-char data-body="#7EC8E3" data-eyes="up" data-hair="sprout"></div>
+    <div class="char-slot m bob" style="left:75%; bottom:16%; margin-left:-14.3vh;" data-char data-body="#FF7E67" data-eyes="up" data-hair="bun"></div>
+    <p class="caption">同一片月光下，我们其实很近。</p>
+  </section>
+
+  <!-- 场景7 心意送达 -->
+  <section class="scene" id="s7">
+    <div class="room-bg"></div>
+    <div class="floor"></div>
+    <div class="window">
+      <div class="moon"></div>
+      <div class="star" style="left:62%; top:20%; animation-delay:.4s"></div>
+      <div class="star" style="left:76%; top:50%; animation-delay:1.1s"></div>
+      <div class="star" style="left:34%; top:58%; animation-delay:.7s"></div>
+    </div>
+    <div class="sill"></div>
+    <div class="pot"><i class="leaf l1"></i><i class="leaf l2"></i><i class="leaf l3"></i></div>
+    <div class="girl">
+      <div class="char-slot" data-char data-body="#FF7E67" data-arms="hold" data-legs="sit" data-hair="bun" data-cls="g1"></div>
+      <div class="char-slot" data-char data-arms="hold" data-legs="sit" data-mouth="smile" data-hair="bun" data-cls="g2"></div>
+    </div>
+    <div class="land-glow" id="land-glow"></div>
+    <div class="spark" style="--dx:-52px; --dy:-44px;"></div>
+    <div class="spark" style="--dx:50px; --dy:-48px;"></div>
+    <div class="spark" style="--dx:-44px; --dy:34px;"></div>
+    <div class="spark" style="--dx:46px; --dy:38px;"></div>
+    <div class="land-heart" id="land-heart">
+      <svg viewBox="0 0 100 88">
+        <path d="M50 84 C20 62 4 44 4 26 C4 10 16 2 28 2 C38 2 46 8 50 18 C54 8 62 2 72 2 C84 2 96 10 96 26 C96 44 80 62 50 84 Z" fill="#FF7E67" stroke="#5A4632" stroke-width="3"/>
+      </svg>
+    </div>
+    <p class="caption" style="transition-delay:4.8s;">七夕快乐。虽然不在身边——</p>
+  </section>
+
+  <!-- 场景8 结尾 -->
+  <section class="scene" id="s8">
+    <div id="finale-hearts"></div>
+    <p class="finale-t1" id="fin-t1">心意，已经送到了。</p>
+    <p class="finale-t2" id="fin-t2">七夕快乐 <span class="hglyph">❤</span></p>
+    <button class="btn" id="replay">再看一遍</button>
+  </section>
+
+  <!-- 纸飞机 -->
+  <svg id="plane" viewBox="0 0 60 80" aria-hidden="true">
+    <path d="M30 4 L42 74 L30 58 L18 74 Z" fill="#FFFDF6" stroke="#5A4632" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M30 4 L30 58 L18 74 Z" fill="#EFE2CE"/>
+    <path d="M30 4 L42 74 L30 58 Z" fill="#FFF9EC"/>
+  </svg>
+
+  <div id="skip-hint">轻触继续</div>
+  <button id="music-toggle" aria-label="音乐开关">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#5A4632" stroke-width="2" stroke-linecap="round">
+      <path d="M9 18V6l10-2v12"/>
+      <ellipse cx="7" cy="18" rx="3" ry="2" fill="#5A4632" stroke="none"/>
+      <ellipse cx="17" cy="16" rx="3" ry="2" fill="#5A4632" stroke="none"/>
+      <line class="strike" x1="3" y1="3" x2="21" y2="21" stroke="#C0392B" stroke-width="2.6"/>
+    </svg>
+  </button>
+</div>
 
 <script>
-const MESSAGES = [
-  "我想你了", "好好吃饭", "别熬夜", "多喝水哦~",
-  "保持好心情", "顺顺利利", "好好爱自己", "早点睡觉",
-  "找我聊天", "注意防晒哦", "开心每一天", "想你啦",
-  "要快乐哦", "照顾好自己", "永远爱你", "你笑起来真好看",
-  "今天也很可爱", "夏天有你才完整", "想带你去看海",
-  "你是最美的风景", "给你买冰淇淋", "陪你看日落",
-  "你眼睛里有星星", "做你的夏日限定", "一起吹晚风吧",
-  "你比花还好看", "心里都是你", "夏夜想和你散步",
-  "你值得全世界的好", "喜欢你的每一面",
-];
-
-const COLORS = [
-  // 夏日粉橘系（主色调，占比最大）
-  { bg: "#FF69B4", fg: "#fff" },
-  { bg: "#FF85A2", fg: "#fff" },
-  { bg: "#FF6B8A", fg: "#fff" },
-  { bg: "#FF1493", fg: "#fff" },
-  { bg: "#DB7093", fg: "#fff" },
-  { bg: "#FFB6C1", fg: "#444" },
-  { bg: "#FFC0CB", fg: "#555" },
-  { bg: "#FEC8D8", fg: "#555" },
-  { bg: "#F8A4B8", fg: "#fff" },
-  // 夏日橘色/蜜桃
-  { bg: "#FFAB91", fg: "#444" },
-  { bg: "#FFD1A9", fg: "#555" },
-  { bg: "#FFDFD3", fg: "#555" },
-  { bg: "#FFC3A0", fg: "#555" },
-  // 薰衣草/紫色
-  { bg: "#E0BBE4", fg: "#444" },
-  { bg: "#D291BC", fg: "#fff" },
-  { bg: "#C7CEEA", fg: "#444" },
-  { bg: "#957DAD", fg: "#fff" },
-  // 天空蓝（夏天清爽感）
-  { bg: "#BAE1FF", fg: "#444" },
-  { bg: "#A8D8EA", fg: "#444" },
-  // 点缀薄荷（少量）
-  { bg: "#B5EAD7", fg: "#444" },
-];
-
-const stage = document.getElementById("stage");
-const W = window.innerWidth;
-const H = window.innerHeight;
-const isMobile = W < 768;
-
-const NOTE_W = isMobile ? 90 : 140;
-const NOTE_H = isMobile ? 36 : 48;
-const FONT_SIZE = isMobile ? 11 : 14;
-
-function rand(a, b) { return Math.random() * (b - a) + a; }
-function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+/* ================= 角色生成器 ================= */
+function charSVG(o){
+  o=o||{};
+  const isGirl = o.hair==='bun'; // 萨摩耶(女生) / 柴犬(男生)
+  const ink='#5A4632', blush='#FFB4A2';
+  const bodyC = isGirl ? '#FFFDF4' : '#F2A33C';   // 萨摩耶奶白 / 柴犬橙黄
+  const pawC  = isGirl ? '#F0E6D0' : '#FFF7EC';   // 前腿白袜/爪
+  const earIn = isGirl ? '#F0E6D0' : '#F8C98A';   // 内耳
+  const bellyC= isGirl ? '#F7F0E2' : '#FFF7EC';   // 吻部/肚皮
+  const eyeY = 54, eyeX1 = 62, eyeX2 = 98;
+  const openEyes = '<circle cx="'+eyeX1+'" cy="'+eyeY+'" r="8"/><circle cx="'+eyeX2+'" cy="'+eyeY+'" r="8"/><circle cx="'+(eyeX1+2.5)+'" cy="'+(eyeY-2.5)+'" r="2.8" fill="#fff"/><circle cx="'+(eyeX2+2.5)+'" cy="'+(eyeY-2.5)+'" r="2.8" fill="#fff"/>';
+  const upEyes = '<circle cx="'+eyeX1+'" cy="'+(eyeY-4)+'" r="8"/><circle cx="'+eyeX2+'" cy="'+(eyeY-4)+'" r="8"/><circle cx="'+(eyeX1+2.5)+'" cy="'+(eyeY-6)+'" r="2.8" fill="#fff"/><circle cx="'+(eyeX2+2.5)+'" cy="'+(eyeY-6)+'" r="2.8" fill="#fff"/>';
+  const eyes={
+    open:  openEyes,
+    closed:'<path d="M'+(eyeX1-7)+' '+(eyeY+3)+'q7 -6 14 0" fill="none" stroke-width="3.6" stroke-linecap="round"/><path d="M'+(eyeX2-7)+' '+(eyeY+3)+'q7 -6 14 0" fill="none" stroke-width="3.6" stroke-linecap="round"/>',
+    happy: '<path d="M'+(eyeX1-9)+' '+(eyeY+5)+'q9 -13 18 0" fill="none" stroke-width="4.6" stroke-linecap="round"/><path d="M'+(eyeX2-9)+' '+(eyeY+5)+'q9 -13 18 0" fill="none" stroke-width="4.6" stroke-linecap="round"/>',
+    up:    upEyes
+  }[o.eyes]||openEyes;
+  // 狗嘴：ω 微笑（萨摩耶不吐舌，柴犬带粉舌；o 时张嘴）
+  const mouth = (o.mouth==='o'
+    ? '<ellipse cx="80" cy="98" rx="5" ry="6.5" fill="#8A5A44"/>'
+    : '<path d="M66 91 Q73 99 80 92 Q87 99 94 91" fill="none" stroke-width="3" stroke-linecap="round"/>'
+    + (isGirl ? '' : '<ellipse cx="80" cy="99" rx="5" ry="6" fill="#F49BA8"/>'));
+  // 前腿（手臂）：白袜短腿
+  const arm=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${pawC}" stroke-width="13" stroke-linecap="round" fill="none"/>`;
+  const armMap={
+    down:  `<g class="arm armL">${arm(52,126,40,162)}</g><g class="arm armR">${arm(108,126,120,162)}</g>`,
+    up:    `<g class="arm armL">${arm(52,126,36,88)}</g><g class="arm armR">${arm(108,126,124,88)}</g>`,
+    hold:  `<g class="arm armL">${arm(54,128,48,152)}</g><g class="arm armR">${arm(106,128,112,152)}</g>`,
+    typing:`<g class="arm armL">${arm(54,128,44,150)}</g><g class="arm armR">${arm(106,128,116,150)}</g>`,
+    none:  ''
+  };
+  const arms=armMap[o.arms]||armMap.down;
+  const legs=''; // 坐姿后腿已画在身体上，无额外腿
+  // 耳朵：柴犬大尖三角立耳 / 萨摩耶毛绒小圆耳
+  let ears;
+  if(isGirl){
+    ears='<path d="M44 54 Q36 16 62 26 Q66 38 62 46 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>'
+      + '<path d="M116 54 Q124 16 98 26 Q94 38 98 46 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>'
+      + '<path d="M49 44 Q46 28 58 32 Q60 38 58 43 Z" fill="'+earIn+'"/>'
+      + '<path d="M111 44 Q114 28 102 32 Q100 38 102 43 Z" fill="'+earIn+'"/>';
+  }else{
+    ears='<path d="M42 52 L24 12 L64 28 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M118 52 L136 12 L96 28 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5" stroke-linejoin="round"/>'
+      + '<path d="M46 44 L36 24 L56 33 Z" fill="'+earIn+'"/>'
+      + '<path d="M114 44 L124 24 L104 33 Z" fill="'+earIn+'"/>';
   }
-  return arr;
+  const blinkable = (o.eyes==='closed'||o.eyes==='happy') ? 'eyes' : 'eyes blinkable';
+  // 全身：头 + 吻部 + 身体 + 坐姿后腿 + 尾巴
+  const tail = isGirl
+    ? '<path d="M120 138 q26 -8 22 -34 q-14 12 -26 14 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>'
+    : '<path d="M118 140 q24 -2 22 -24 q-3 16 -16 18 Z" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>';
+  const torso =
+    '<ellipse cx="80" cy="60" rx="44" ry="40" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>'
+    + '<ellipse cx="80" cy="86" rx="24" ry="18" fill="'+bellyC+'" stroke="'+ink+'" stroke-width="2"/>'
+    + '<ellipse cx="80" cy="78" rx="7" ry="5.5" fill="'+ink+'"/>'
+    + '<ellipse cx="80" cy="134" rx="42" ry="38" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2.5"/>'
+    + '<ellipse cx="80" cy="140" rx="30" ry="25" fill="'+bellyC+'"/>'
+    + '<ellipse cx="58" cy="166" rx="13" ry="15" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2"/>'
+    + '<ellipse cx="102" cy="166" rx="13" ry="15" fill="'+bodyC+'" stroke="'+ink+'" stroke-width="2"/>'
+    + '<ellipse cx="58" cy="178" rx="10" ry="5" fill="'+pawC+'" stroke="'+ink+'" stroke-width="1.6"/>'
+    + '<ellipse cx="102" cy="178" rx="10" ry="5" fill="'+pawC+'" stroke="'+ink+'" stroke-width="1.6"/>'
+    + tail;
+  return '<svg class="char '+(o.cls||'')+'" viewBox="0 0 160 190" aria-hidden="true">'
+    + ears
+    + torso
+    + arms
+    + '<g class="face">'
+    +   '<g class="'+blinkable+'" fill="'+ink+'">'+eyes+'</g>'
+    +   '<circle cx="44" cy="68" r="6" fill="'+blush+'" opacity=".7"/><circle cx="116" cy="68" r="6" fill="'+blush+'" opacity=".7"/>'
+    +   (isGirl ? '' : '<circle cx="74" cy="46" r="2.4" fill="'+ink+'"/><circle cx="86" cy="46" r="2.4" fill="'+ink+'"/>')
+    +   '<g stroke="'+ink+'">'+mouth+'</g>'
+    + '</g>'
+    + legs
+    + '</svg>';
 }
-
-function createNote(x, y, w, h, fontSize, heavy) {
-  const c = pick(COLORS);
-  const msg = pick(MESSAGES);
-  const rot = rand(-2.5, 2.5);
-
-  const el = document.createElement("div");
-  el.className = "note";
-  el.style.left = x + "px";
-  el.style.top = y + "px";
-  el.style.width = w + "px";
-  el.style.height = h + "px";
-  el.style.background = c.bg;
-  el.style.setProperty("--rot", rot + "deg");
-
-  if (heavy) {
-    el.style.boxShadow =
-      `2px 3px 6px rgba(0,0,0,0.35),
-       4px 6px 12px rgba(0,0,0,0.2),
-       0 1px 3px rgba(0,0,0,0.15),
-       inset 0 1px 0 rgba(255,255,255,0.25)`;
-  } else {
-    el.style.boxShadow =
-      `1px 2px 4px rgba(0,0,0,0.3),
-       2px 4px 8px rgba(0,0,0,0.15),
-       inset 0 1px 0 rgba(255,255,255,0.2)`;
-  }
-
-  const span = document.createElement("span");
-  span.className = "note-text";
-  span.textContent = msg;
-  span.style.color = c.fg;
-  span.style.fontSize = fontSize + "px";
-  el.appendChild(span);
-
-  stage.appendChild(el);
-  return el;
-}
-
-// ── 爱心参数方程 ──
-function heartPoints(cx, cy, scale, count) {
-  const pts = [];
-  for (let i = 0; i < count; i++) {
-    const t = (2 * Math.PI * i) / count;
-    const x = 16 * Math.pow(Math.sin(t), 3);
-    const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
-    pts.push({ x: cx + x * scale, y: cy + y * scale });
-  }
-  return pts;
-}
-
-// ── 阶段1: 爱心 ──
-function phase1() {
-  return new Promise(resolve => {
-    const cx = W / 2;
-    const cy = H / 2 - (isMobile ? 10 : 20);
-    const scale = Math.min(W, H) / (isMobile ? 80 : 58);
-    const count = isMobile ? 55 : 80;
-    const pts = heartPoints(cx, cy, scale, count);
-    const order = shuffle([...Array(pts.length).keys()]);
-
-    let idx = 0;
-    function spawn() {
-      if (idx >= order.length) {
-        setTimeout(resolve, 2500);
-        return;
-      }
-
-      const p = pts[order[idx]];
-      const jx = rand(-6, 6);
-      const jy = rand(-4, 4);
-      createNote(
-        p.x - NOTE_W / 2 + jx,
-        p.y - NOTE_H / 2 + jy,
-        NOTE_W, NOTE_H, FONT_SIZE, false
-      );
-
-      idx++;
-      const progress = idx / order.length;
-      let delay;
-      if (progress < 0.15) delay = 65;
-      else if (progress < 0.85) delay = 40;
-      else delay = 22;
-
-      setTimeout(spawn, delay);
-    }
-    spawn();
+function mountChars(){
+  document.querySelectorAll('[data-char]').forEach(slot=>{
+    const cfg={...slot.dataset};
+    delete cfg.char;
+    slot.innerHTML=charSVG(cfg);
   });
 }
+mountChars();
 
-// ── 过渡：爱心飘散 + 阶段2同时开始 ──
-function transition() {
-  return new Promise(resolve => {
-    const notes = stage.querySelectorAll(".note");
-    const cx = W / 2, cy = H / 2;
-    notes.forEach(n => {
-      const rect = n.getBoundingClientRect();
-      const nx = rect.left + rect.width / 2;
-      const ny = rect.top + rect.height / 2;
-      const angle = Math.atan2(ny - cy, nx - cx);
-      const dist = rand(200, 500);
-      n.style.setProperty("--dx", Math.cos(angle) * dist + "px");
-      n.style.setProperty("--dy", Math.sin(angle) * dist + "px");
-      n.classList.add("scatter-out");
+/* 场景7里两个女角色叠放：普通→开心 */
+document.querySelectorAll('#s7 .g2').forEach(el=>{ el.style.opacity='0'; el.style.position='absolute'; el.style.left='0'; el.style.top='0'; el.style.transition='opacity .5s ease'; });
+document.querySelectorAll('#s7 .g1').forEach(el=>{ el.style.position='absolute'; el.style.left='0'; el.style.top='0'; el.style.transition='opacity .5s ease'; });
+
+/* ================= 纸飞机飞行 ================= */
+const plane=document.getElementById('plane');
+let flightRaf=null, flightDone=null;
+function bez(p0,p1,p2,p3,t){
+  const u=1-t;
+  return { x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x,
+           y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y };
+}
+function easeIO(t){ return t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2; }
+function cancelFlight(){
+  if(flightRaf){ cancelAnimationFrame(flightRaf); flightRaf=null; }
+  flightDone=null;
+}
+function flyPlane(pts,dur,onDone){
+  cancelFlight();
+  plane.style.opacity='1';
+  flightDone=onDone||null;
+  const t0=performance.now();
+  function step(now){
+    let p=(now-t0)/dur; if(p>1)p=1;
+    const e=easeIO(p);
+    const pos=bez(pts[0],pts[1],pts[2],pts[3],e);
+    const pos2=bez(pts[0],pts[1],pts[2],pts[3],Math.min(1,e+.02));
+    const ang=Math.atan2(pos2.y-pos.y,pos2.x-pos.x)*180/Math.PI;
+    plane.style.transform='translate('+pos.x+'px,'+pos.y+'px) rotate('+(ang+90)+'deg)';
+    if(p<1){ flightRaf=requestAnimationFrame(step); }
+    else if(flightDone){ const cb=flightDone; flightDone=null; cb(); }
+  }
+  flightRaf=requestAnimationFrame(step);
+}
+function hidePlane(){ cancelFlight(); plane.style.opacity='0'; }
+
+/* ================= 场景管理器 ================= */
+const W=()=>window.innerWidth, H=()=>window.innerHeight;
+let cur=-1, started=false, lastSkip=0;
+let actTimers=[];
+function clearActs(){ actTimers.forEach(clearTimeout); actTimers=[]; }
+function at(ms,fn){ actTimers.push(setTimeout(fn,ms)); }
+
+const skipHint=document.getElementById('skip-hint');
+const musicBtn=document.getElementById('music-toggle');
+
+/* 场景内部准备（每次进入重置状态）—— i 为 0 基索引（0=s1 … 7=s8） */function prepScene(i){
+  if(i===2){ // s3 飞行之旅：重启动画
+    const h=document.querySelector('#s3 .strip-holder');
+    const s=document.querySelector('#s3 .sun');
+    h.style.animation='none'; s.style.animation='none';
+    void h.offsetWidth; void s.offsetWidth;
+    h.style.animation=''; s.style.animation='';
+  }
+  if(i===3||i===4){ // s4/s5 相框蒙太奇：重置 beat
+    document.querySelectorAll('.beat').forEach(b=>b.classList.remove('on'));
+  }
+  if(i===5){ document.getElementById('moon-morph').classList.remove('morphed'); } // s6
+  if(i===6){ // s7
+    document.getElementById('land-glow').classList.remove('on');
+    document.getElementById('land-heart').classList.remove('on');
+    document.querySelectorAll('#s7 .g1').forEach(el=>el.style.opacity='1');
+    document.querySelectorAll('#s7 .g2').forEach(el=>el.style.opacity='0');
+  }
+  if(i===7){ runFinale(); } // s8 结尾
+}
+
+/* 各场景时长（ms），用于自动推进；s8 结尾常驻不推进 */
+const SCENE_MS=[8000,7000,11000,14000,11000,8000,11000,15000];
+
+function showScene(i){
+  if(cur>=0){ document.getElementById('s'+(cur+1)).classList.remove('on'); }
+  clearActs();
+  hidePlane();
+  cur=i;
+  prepScene(i);
+  document.getElementById('s'+(i+1)).classList.add('on');
+  skipHint.classList.toggle('on', i>=0 && i<7);
+  runTimeline(i);
+  // 自动推进：场景到时自动进入下一幕（结尾停留）
+  if(i < SCENE_MS.length-1){
+    at(SCENE_MS[i], ()=>showScene(i+1));
+  }
+}
+
+/* 各场景时间线 */
+function runTimeline(i){
+  const t=i+1;
+  if(t===2){
+    const paper=document.getElementById('s2-paper');
+    const mini=document.getElementById('s2-mini-plane');
+    // 直接 inline 驱动（SVG 元素的 class 切换样式不可靠）
+    mini.style.transition='opacity .3s ease, transform .55s cubic-bezier(.34,1.56,.64,1)';
+    mini.style.opacity='0';
+    mini.style.transform='rotate(0deg) scale(.4)';
+    paper.style.transition='transform .9s ease, opacity .6s ease';
+    paper.style.opacity='0'; paper.style.transform='rotate(0deg) scale(.6)';
+    at(600,()=>{ paper.style.opacity='1'; paper.style.transform='rotate(8deg) scale(1)'; });
+    at(1500,()=>{ paper.style.transform='rotate(10deg) scale(1,.5)'; });   // 对折
+    at(2100,()=>{ paper.style.transform='rotate(4deg) scale(1,1)'; });     // 展开
+    at(2700,()=>{ paper.style.opacity='0'; mini.style.opacity='1'; mini.style.transform='rotate(38deg) scale(1)'; }); // 手中变纸飞机
+    at(3200,()=>{
+      const boy=document.querySelector('#s2 .boy .char-slot svg');
+      if(boy){ const a=boy.querySelector('.armR'); if(a){ a.style.transition='transform .45s ease'; a.style.transform='rotate(-70deg)'; } }
     });
+    at(3600,()=>{
+      mini.style.opacity='0';
+      flyPlane([
+        {x:W()*.53,y:H()*.54},
+        {x:W()*.68,y:H()*.3},
+        {x:W()*.82,y:H()*.4},
+        {x:W()*1.02,y:H()*.02}
+      ],2600);
+    });
+  }
+  if(t===3){
+    at(400,()=>{
+      flyPlane([
+        {x:-W()*.04,y:H()*.44},
+        {x:W()*.3,y:H()*.16},
+        {x:W()*.72,y:H()*.74},
+        {x:W()*1.04,y:H()*.5}
+      ],8600);
+    });
+  }
+  if(t===4){
+    const beats=document.querySelectorAll('#s4 .beat');
+    const step=2330;
+    beats.forEach((b,idx)=>{ at(idx*step,()=>b.classList.add('on')); });
+  }
+  if(t===5){
+    const beats=document.querySelectorAll('#s5 .beat');
+    const step=3660;
+    beats.forEach((b,idx)=>{ at(idx*step,()=>b.classList.add('on')); });
+  }
+  if(t===6){
+    at(4300,()=>document.getElementById('moon-morph').classList.add('morphed'));
+  }
+  if(t===7){
+    const land={x:W()*.27,y:H()*.60-8}; // 窗台表面（sill top:60%）
+    document.getElementById('land-glow').style.left=land.x+'px';
+    document.getElementById('land-glow').style.top=land.y+'px';
+    document.getElementById('land-heart').style.left=land.x+'px';
+    document.getElementById('land-heart').style.top=(land.y-6)+'px';
+    document.querySelectorAll('#s7 .spark').forEach(sp=>{
+      sp.style.left=land.x+'px'; sp.style.top=land.y+'px';
+      sp.classList.remove('burst');
+    });
+    at(500,()=>{
+      flyPlane([
+        {x:-W()*.05,y:H()*.28},
+        {x:W()*.16,y:H()*.62},
+        {x:W()*.24,y:H()*.42},
+        land
+      ],4000,()=>{
+        plane.style.opacity='0';
+        document.getElementById('land-glow').classList.add('on');
+        document.querySelectorAll('#s7 .spark').forEach(sp=>sp.classList.add('burst'));
+        at(600,()=>document.getElementById('land-heart').classList.add('on'));
+        at(1400,()=>{
+          document.querySelectorAll('#s7 .g1').forEach(el=>el.style.opacity='0');
+          document.querySelectorAll('#s7 .g2').forEach(el=>el.style.opacity='1');
+        });
+      });
+    });
+  }
+  if(t===8){
+    at(6500,()=>document.getElementById('fin-t1').classList.add('show'));
+    at(9500,()=>document.getElementById('fin-t2').classList.add('show'));
+    at(11500,()=>document.getElementById('replay').classList.add('show'));
+  }
+}
 
-    // 飘散动画进行到一半时就开始阶段2，形成交叠过渡
-    setTimeout(() => {
-      stage.innerHTML = "";
-      resolve();
-    }, 900);
+/* ================= 结尾：爱心汇聚 ================= */
+const HEART_COLORS=['#FF7E67','#7EC8E3','#A8D8B9','#FFD166','#F4A9B8'];
+const HEART_PATH='M16 28C4 18 2 9 5.5 4.6C8 1.4 12 1.5 16 5.8C20 1.5 24 1.4 26.5 4.6C30 9 28 18 16 28Z';
+function runFinale(){
+  const wrap=document.getElementById('finale-hearts');
+  wrap.innerHTML='';
+  document.getElementById('fin-t1').classList.remove('show');
+  document.getElementById('fin-t2').classList.remove('show');
+  document.getElementById('replay').classList.remove('show');
+  const ww=W(), hh=H();
+  const s=Math.min(ww,hh)/58;
+  const cx=ww/2, cy=hh*0.40;
+  const N=80;
+  const els=[];
+  for(let i=0;i<N;i++){
+    const t=(2*Math.PI*i)/N;
+    const x=cx+16*Math.pow(Math.sin(t),3)*s;
+    const y=cy-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*s;
+    const color=HEART_COLORS[i%HEART_COLORS.length];
+    const el=document.createElement('div');
+    el.className='h';
+    el.style.left='0px'; el.style.top='0px';
+    el.style.background=color;
+    el.innerHTML='<svg viewBox="0 0 32 30"><path d="'+HEART_PATH+'" fill="'+color+'" stroke="#5A4632" stroke-width="1.4"/></svg>';
+    const side=Math.floor(Math.random()*4);
+    let sx,sy;
+    if(side===0){ sx=Math.random()*ww; sy=-30; }
+    else if(side===1){ sx=Math.random()*ww; sy=hh+30; }
+    else if(side===2){ sx=-30; sy=Math.random()*hh; }
+    else { sx=ww+30; sy=Math.random()*hh; }
+    const delay=Math.random()*2200;
+    el.style.transform='translate('+sx+'px,'+sy+'px) scale(.6)';
+    el.style.transitionDelay=delay+'ms';
+    wrap.appendChild(el);
+    els.push({el,x,y,delay});
+  }
+  void wrap.offsetWidth;
+  els.forEach((o,idx)=>{
+    o.el.classList.add('in');
+    o.el.style.opacity='1';
+    o.el.style.transform='translate('+o.x+'px,'+o.y+'px) scale(1)';
+    o.el.style.setProperty('--d',(Math.random()*2.2)+'s');
   });
+  setTimeout(()=>{
+    els.forEach(o=>o.el.classList.add('breath'));
+  },2600+Math.max.apply(null,els.map(o=>o.delay)));
+  // 金色星尘缓缓上浮
+  for(let i=0;i<18;i++){
+    const d=document.createElement('div');
+    d.className='dust';
+    d.style.left=(Math.random()*100)+'%';
+    d.style.bottom=(Math.random()*18)+'%';
+    d.style.animationDelay=(Math.random()*5.5)+'s';
+    d.style.animationDuration=(4.5+Math.random()*2.5)+'s';
+    wrap.appendChild(d);
+  }
 }
 
-// ── 阶段2: 铺满屏幕（重叠 + 厚重） ──
-function phase2() {
-  return new Promise(resolve => {
-    const nw = isMobile ? 100 : 150;
-    const nh = isMobile ? 40 : 54;
-    const fs = isMobile ? 12 : 15;
+/* ================= 开始页漂浮爱心 ================= */
+(function(){
+  const box=document.getElementById('start-hearts');
+  for(let i=0;i<8;i++){
+    const h=document.createElement('span');
+    h.className='sh';
+    h.style.left=(6+Math.random()*88)+'%';
+    h.style.fontSize=(14+Math.random()*20)+'px';
+    h.style.animation='shup '+(8+Math.random()*7)+'s linear '+(Math.random()*6)+'s infinite';
+    h.innerHTML='<svg width="24" height="22" viewBox="0 0 32 30"><path d="'+HEART_PATH+'" fill="'+HEART_COLORS[i%HEART_COLORS.length]+'"/></svg>';
+    box.appendChild(h);
+  }
+})();
 
-    // 间距比便利贴小，产生重叠
-    const gapX = nw * 0.55;
-    const gapY = nh * 0.55;
-
-    const cols = Math.ceil(W / gapX) + 2;
-    const rows = Math.ceil(H / gapY) + 2;
-
-    const positions = [];
-    for (let r = -1; r < rows; r++) {
-      for (let c = -1; c < cols; c++) {
-        const x = c * gapX + rand(-15, 15);
-        const y = r * gapY + rand(-10, 10);
-        positions.push({ x, y });
-      }
-    }
-    shuffle(positions);
-
-    let idx = 0;
-    const total = positions.length;
-
-    function spawn() {
-      if (idx >= total) {
-        resolve();
-        return;
-      }
-
-      const progress = idx / total;
-      let batch, delay;
-      if (progress < 0.08)      { batch = 1; delay = 70; }
-      else if (progress < 0.25) { batch = 2; delay = 45; }
-      else if (progress < 0.5)  { batch = 3; delay = 28; }
-      else if (progress < 0.75) { batch = 5; delay = 16; }
-      else                      { batch = 8; delay = 8; }
-
-      for (let b = 0; b < batch && idx < total; b++, idx++) {
-        const p = positions[idx];
-        createNote(p.x, p.y, nw, nh, fs, true);
-      }
-
-      setTimeout(spawn, delay);
-    }
-    spawn();
+/* ================= 音乐 ================= */
+/* ============ 轻快流水音乐（Web Audio 合成琶音，无需音频文件） ============ */
+let audio=null, ctx=null, masterGain=null, padTimer=null, musicOn=true;
+// 轻快琶音旋律：C-G-Am-F 分解和弦，高音区明亮（像溪水流动）
+const ARP=[523.25,659.25,783.99,659.25,  392.00,493.88,587.33,493.88,
+           440.00,523.25,659.25,523.25,  349.23,440.00,523.25,440.00];
+const PAD_BASS=[130.81,98.00,110.00,87.31]; // C3 G2 A2 F2
+const STEP=0.6; // 每 0.6 秒一个音符 → 轻快
+function chime(freq,t,dur,gv){ // 轻快铃音（线性包络，兼容性最好）
+  const o=ctx.createOscillator(), o2=ctx.createOscillator(), g=ctx.createGain(), g2=ctx.createGain();
+  o.type='sine'; o.frequency.value=freq;
+  o2.type='sine'; o2.frequency.value=freq*2; o2.detune.value=3;
+  g2.gain.value=0.25;
+  o2.connect(g2); g2.connect(g);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(gv,t+0.03);
+  g.gain.linearRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t); o2.start(t);
+  o.stop(t+dur+0.05); o2.stop(t+dur+0.05);
+}
+function softBass(freq,t){ // 轻柔低音铺底
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.type='sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(0.06,t+0.04);
+  g.gain.linearRampToValueAtTime(0.0001,t+1.6);
+  o.connect(g); g.connect(masterGain);
+  o.start(t); o.stop(t+1.7);
+}
+function startPad(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC) return;
+  if(!ctx){ ctx=new AC(); }
+  if(ctx.state==='suspended') ctx.resume();
+  if(!masterGain){
+    masterGain=ctx.createGain();
+    masterGain.gain.value=0.0;
+    masterGain.gain.linearRampToValueAtTime(0.5,ctx.currentTime+1.5);
+    const lp=ctx.createBiquadFilter();
+    lp.type='lowpass'; lp.frequency.value=2000; lp.Q.value=0.3;
+    masterGain.connect(lp); lp.connect(ctx.destination);
+  }
+  let idx=0;
+  // 链式调度：每 0.6 秒实时安排下一个音符（事件时间永远在"当下+30ms"，任何浏览器都会响）
+  const step=()=>{
+    if(!musicOn) return;
+    const t=ctx.currentTime+0.03;
+    chime(ARP[idx%16],t,0.6,0.1);
+    if(idx%4===0) softBass(PAD_BASS[Math.floor(idx/4)%4],t);
+    idx++;
+    padTimer=setTimeout(step,600);
+  };
+  // 等音频引擎真正 running 后再开始（iOS 解锁需要时间，避免首音丢失）
+  const kick=()=>{
+    if(ctx.state==='running'){ step(); }
+    else { padTimer=setTimeout(kick,100); }
+  };
+  kick();
+}
+function stopPad(){
+  if(padTimer){ clearTimeout(padTimer); padTimer=null; }
+  if(ctx){ ctx.suspend(); }
+}
+function startMusic(){
+  if(!musicOn) return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC) return;
+  // 关键：在用户手势内同步创建并启动合成音乐（异步回调里启动会被浏览器静音策略拦截）
+  if(!ctx){ ctx=new AC(); }
+  if(ctx.state==='suspended') ctx.resume();
+  startPad();
+  // 顺带探测 bgm.mp3：存在则切换到 mp3
+  const probe=new Audio();
+  probe.loop=true; probe.volume=0.8;
+  probe.addEventListener('canplaythrough',()=>{
+    audio=probe; stopPad(); probe.play().catch(()=>{});
   });
+  probe.src='bgm.mp3';
+  probe.load();
 }
+musicBtn.addEventListener('click',e=>{
+  e.stopPropagation();
+  musicOn=!musicOn;
+  musicBtn.classList.toggle('off',!musicOn);
+  if(musicOn){
+    if(audio){ audio.play().catch(()=>{}); }
+    else if(ctx){ ctx.resume(); if(!padTimer) startPad(); }
+  }else{
+    if(audio){ audio.pause(); }
+    else if(ctx){ ctx.suspend(); }
+  }
+});
+musicBtn.addEventListener('touchstart',e=>e.stopPropagation());
 
-// ── 自动关闭 ──
-function autoClose() {
-  setTimeout(() => {
-    const endMsg = document.getElementById("end-msg");
-    endMsg.classList.add("show");
-
-    setTimeout(() => {
-      try { window.close(); } catch(e) {}
-      // 如果浏览器阻止关闭，保持显示结束信息
-    }, 3000);
-  }, 30000);
+/* ================= 主流程 ================= */
+const startScreen=document.getElementById('start-screen');
+function start(){
+  if(started) return;
+  started=true;
+  lastSkip=Date.now(); // 吞掉本次点击，避免开始同时触发跳过
+  startScreen.classList.add('gone');
+  startMusic();
+  showScene(0);
 }
-
-// ── 主流程 ──
-let started = false;
-async function main() {
-  if (started) return;
-  started = true;
-  const hint = document.getElementById("tap-hint");
-  if (hint) hint.classList.remove("show");
-  await phase1();
-  await transition();
-  await phase2();
-  autoClose();
+function skip(){
+  if(!started) return;
+  const now=Date.now();
+  if(now-lastSkip<320) return;
+  lastSkip=now;
+  if(cur<7) showScene(cur+1);
 }
-
-// 点击/触摸屏幕开始（移动端需要用户交互）
-document.body.addEventListener("click", main, { once: true });
-document.body.addEventListener("touchstart", main, { once: true });
-
-// PC端自动开始，移动端显示提示
-if (isMobile) {
-  document.getElementById("tap-hint").classList.add("show");
-} else {
-  setTimeout(main, 800);
+document.addEventListener('click',start,{once:true});
+document.addEventListener('touchstart',start,{once:true});
+function onSkip(e){
+  const t=e&&e.target;
+  if(t && typeof t.closest==='function' && t.closest('#replay')) return;
+  skip();
 }
+document.addEventListener('click',onSkip);
+document.addEventListener('touchstart',onSkip);
+document.getElementById('replay').addEventListener('click',e=>{
+  e.stopPropagation();
+  showScene(0);
+});
+document.getElementById('replay').addEventListener('touchstart',e=>e.stopPropagation());
 </script>
 </body>
 </html>
